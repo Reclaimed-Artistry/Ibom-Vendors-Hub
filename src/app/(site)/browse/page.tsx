@@ -116,9 +116,9 @@ export default async function BrowsePage({
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand-700" />
                 <div className="min-w-0 flex-1 space-y-2.5">
-                  <div>
-                    <h2 className="text-sm font-bold text-ink-900">{artisanProfile.requirementsTitle}</h2>
-                    <p className="mt-0.5 text-xs text-ink-600">
+                  <div className="min-w-0 break-words">
+                    <h2 className="text-sm font-bold text-ink-900 break-words">{artisanProfile.requirementsTitle}</h2>
+                    <p className="mt-0.5 text-xs text-ink-600 break-words">
                       Every artisan in this category collects these service &amp; site readiness details during booking:
                     </p>
                   </div>

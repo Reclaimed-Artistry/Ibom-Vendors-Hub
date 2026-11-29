@@ -32,7 +32,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
   ];
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-ink-50">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-auto bg-ink-50">
       <LiveDashboard />
       <SiteHeader />
       <main className="flex-1">

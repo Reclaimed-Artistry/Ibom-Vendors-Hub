@@ -39,7 +39,7 @@ export default async function StorefrontLayout({
   const features = storeFeatures(store.business_categories ?? [], category);
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-ink-50">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-auto bg-ink-50">
       <StoreSlugSetter slug={slug} />
       <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur">
         <div className="container-page flex h-16 items-center justify-between gap-3">
