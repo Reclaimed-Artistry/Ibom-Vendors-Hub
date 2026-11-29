@@ -39,6 +39,9 @@ export const metadata: Metadata = {
   },
   applicationName: "Ibom Vendors Hub",
   icons: BRAND_ICONS,
+  other: {
+    "google-adsense-account": "ca-pub-8913201913917754",
+  },
 };
 
 export const dynamic = "force-dynamic";
