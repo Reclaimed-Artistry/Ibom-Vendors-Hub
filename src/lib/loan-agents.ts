@@ -39,11 +39,16 @@ function parseLoanAgents(raw?: string): LoanAgent[] {
   return agents;
 }
 
-let LOAN_AGENTS: LoanAgent[] = parseLoanAgents(process.env.LOAN_AGENTS);
+let OVERRIDE_AGENTS: LoanAgent[] | null = null;
 
-/** Replace the in-memory registry (useful for seeding from a database). */
+function activeAgents(): readonly LoanAgent[] {
+  if (OVERRIDE_AGENTS !== null) return OVERRIDE_AGENTS;
+  return parseLoanAgents(process.env.LOAN_AGENTS);
+}
+
+/** Replace the in-memory registry (useful for seeding from a database or tests). */
 export function setLoanAgents(agents: LoanAgent[]): void {
-  LOAN_AGENTS = agents.map((agent) => ({
+  OVERRIDE_AGENTS = agents.map((agent) => ({
     email: agent.email.toLowerCase(),
     name: agent.name,
     phone: agent.phone ?? undefined,
@@ -52,7 +57,7 @@ export function setLoanAgents(agents: LoanAgent[]): void {
 
 /** All registered loan agents. */
 export function getLoanAgents(): readonly LoanAgent[] {
-  return LOAN_AGENTS;
+  return activeAgents();
 }
 
 /**
@@ -61,7 +66,8 @@ export function getLoanAgents(): readonly LoanAgent[] {
  */
 export function getLoanAgentByEmail(email: string): LoanAgent | undefined {
   const key = email.trim().toLowerCase();
-  return LOAN_AGENTS.find((agent) => agent.email === key);
+  if (!key) return undefined;
+  return activeAgents().find((agent) => agent.email === key);
 }
 
 /**
@@ -71,8 +77,9 @@ export function getLoanAgentByEmail(email: string): LoanAgent | undefined {
  * placeholder) when no loan officers are configured.
  */
 export function selectLoanAgent(count: number): LoanAgent {
-  if (LOAN_AGENTS.length > 0) {
-    return LOAN_AGENTS[Number(count) % LOAN_AGENTS.length];
+  const agents = activeAgents();
+  if (agents.length > 0) {
+    return agents[Math.max(0, Number(count) || 0) % agents.length];
   }
   const fallbackEmail = String(process.env.LOAN_NOTIFICATION_EMAIL ?? "")
     .split(",")[0]

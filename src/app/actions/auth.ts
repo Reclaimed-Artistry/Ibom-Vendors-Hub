@@ -1,6 +1,7 @@
 "use server";
 
 import { safeAuthNext } from "@/lib/auth-navigation";
+import { getLoanAgentByEmail } from "@/lib/loan-agents";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -123,6 +124,7 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
   });
   revalidatePath("/", "layout");
 
+  const isLoanOfficer = effectiveRole !== "super_admin" && Boolean(getLoanAgentByEmail(user.email));
   const destination =
     safeAuthNext(next)
       ? safeAuthNext(next)!
@@ -130,7 +132,9 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
         ? "/vendor"
         : effectiveRole === "customer"
           ? "/account"
-          : "/admin";
+          : isLoanOfficer
+            ? "/agent/loans"
+            : "/admin";
   redirect(destination);
 }
 

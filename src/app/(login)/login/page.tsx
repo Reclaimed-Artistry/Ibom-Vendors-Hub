@@ -9,6 +9,7 @@ import { LoginExperience } from "@/components/login-experience";
 import { Alert } from "@/components/ui";
 import { GoogleAuthButton } from "@/components/google-auth-button";
 import { getCurrentUser } from "@/lib/auth";
+import { getLoanAgentByEmail } from "@/lib/loan-agents";
 import { NO_INDEX } from "@/lib/seo";
 import { redirect } from "next/navigation";
 
@@ -39,10 +40,20 @@ export default async function LoginPage({
   const user = await getCurrentUser();
   if (user) {
     if (next) redirect(next);
-    redirect(user.role === "vendor" ? "/vendor" : user.role === "customer" ? "/account" : "/admin");
+    const isLoanOfficer = user.role !== "super_admin" && Boolean(getLoanAgentByEmail(user.email));
+    redirect(
+      user.role === "vendor"
+        ? "/vendor"
+        : user.role === "customer"
+          ? "/account"
+          : isLoanOfficer
+            ? "/agent/loans"
+            : "/admin",
+    );
   }
 
   const isCheckoutRedirect = Boolean(next && /^\/checkout(?:[/?#]|$)/.test(next));
+  const isLoanRedirect = Boolean(next && /^\/loan(?:[/?#]|$)/.test(next));
   const notices = (
     <>
       {isCheckoutRedirect ? (
@@ -52,6 +63,15 @@ export default async function LoginPage({
             create an account
           </Link>{" "}
           to complete your order.
+        </Alert>
+      ) : null}
+      {isLoanRedirect ? (
+        <Alert tone="info">
+          Sign in below or{" "}
+          <Link href="/register/customer?next=/loan" className="font-semibold underline">
+            create an account
+          </Link>{" "}
+          to submit and track your loan application.
         </Alert>
       ) : null}
       {params.reset ? <Alert tone="success">Password updated. Sign in with your new password.</Alert> : null}

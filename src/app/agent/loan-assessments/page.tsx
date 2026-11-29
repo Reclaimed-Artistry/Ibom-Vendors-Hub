@@ -31,23 +31,27 @@ export default async function AgentAssessmentsPage() {
 
   const [pending, completed] = await Promise.all([
     systemDb.query<AssessmentRow>(
-      `select l.id, l.full_name, u.email, l.phone_1, l.loan_amount_figures,
-                l.loan_type, l.total_repayable, l.status,
-                l.assessment_status, l.created_at
+      `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.status, l.assessment_status, l.created_at
            from loan_applications l
            left join users u on u.id = l.user_id
-          where l.agent_assigned = $1
+          where lower(l.agent_assigned) = lower($1)
             and l.assessment_status = 'pending'
           order by l.created_at asc`,
       [agentEmail],
     ),
     systemDb.query<AssessmentRow>(
-      `select l.id, l.full_name, u.email, l.phone_1, l.loan_amount_figures,
-                l.loan_type, l.total_repayable, l.status,
-                l.assessment_status, l.created_at
+      `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.status, l.assessment_status, l.created_at
            from loan_applications l
            left join users u on u.id = l.user_id
-          where l.agent_assigned = $1
+          where lower(l.agent_assigned) = lower($1)
             and l.assessment_status <> 'pending'
           order by l.created_at desc`,
       [agentEmail],

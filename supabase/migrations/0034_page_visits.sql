@@ -25,11 +25,24 @@ create index if not exists page_visits_session_idx on page_visits(session_id);
 
 alter table if exists page_visits enable row level security;
 
-create policy page_visits_admin on page_visits
-  for select to authenticated
-  using (
-    exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
-  );
+drop policy if exists page_visits_admin on page_visits;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated')
+     and exists (
+       select 1 from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'auth' and p.proname = 'uid'
+     ) then
+    execute $pol$
+      create policy page_visits_admin on page_visits
+        for select to authenticated
+        using (
+          exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
+        )
+    $pol$;
+  end if;
+end $$;
 
 -- ============================================================================
 -- Notes for the platform owner:

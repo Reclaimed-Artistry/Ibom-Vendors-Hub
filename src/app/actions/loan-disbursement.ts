@@ -9,6 +9,21 @@ export interface DisbursementState {
   message?: string;
 }
 
+function nextDueDateForFrequency(frequency: string | null): string {
+  const due = new Date();
+  const normalized = (frequency ?? "").trim().toLowerCase();
+  if (normalized === "weekly") {
+    due.setDate(due.getDate() + 7);
+  } else if (normalized === "bi-weekly" || normalized === "biweekly") {
+    due.setDate(due.getDate() + 14);
+  } else if (normalized === "daily") {
+    due.setDate(due.getDate() + 1);
+  } else {
+    due.setMonth(due.getMonth() + 1);
+  }
+  return due.toISOString().slice(0, 10);
+}
+
 /**
  * Marks an approved, assessed loan application as disbursed (funds sent).
  */
@@ -29,9 +44,49 @@ export async function disburseLoanAction(
     return { error: "Missing loan application." };
   }
 
+  const existing = await systemDb.maybeOne<{
+    id: string;
+    repayment_frequency: string | null;
+    duration_months: number | null;
+    total_repayable: number;
+    approved_total_repayable: number | null;
+    approved_monthly_payment: number | null;
+  }>(
+    `select id, repayment_frequency, duration_months, total_repayable,
+            approved_total_repayable, approved_monthly_payment
+       from loan_applications
+      where id = $1
+        and assessment_status = 'completed'
+        and agent_decision = 'approve'
+        and money_sent = false`,
+    [applicationId],
+  );
+
+  if (!existing) {
+    return {
+      error:
+        "Cannot disburse: the application must be assessed and approved first, and funds must not already have been sent.",
+    };
+  }
+
+  const effectiveTotal = Number(existing.approved_total_repayable ?? existing.total_repayable ?? 0);
+  const months = Math.max(1, Number(existing.duration_months ?? 1));
+  const monthlyPayment =
+    existing.approved_monthly_payment !== null && existing.approved_monthly_payment !== undefined
+      ? Number(existing.approved_monthly_payment)
+      : Math.round((effectiveTotal / months) * 100) / 100;
+  const nextPaymentDue = nextDueDateForFrequency(existing.repayment_frequency);
+
   const updated = await systemDb.maybeOne<{ id: string }>(
     `update loan_applications
       set money_sent = true,
+          money_sent_at = now(),
+          money_sent_by = $2,
+          disbursed_at = now(),
+          disbursed_by = $2,
+          repayment_start_date = current_date,
+          next_payment_due = $3,
+          monthly_repayment_amount = $4,
           status = 'disbursed',
           updated_at = now()
       where id = $1
@@ -39,7 +94,7 @@ export async function disburseLoanAction(
         and agent_decision = 'approve'
         and money_sent = false
       returning id`,
-    [applicationId],
+    [applicationId, user.id, nextPaymentDue, monthlyPayment],
   );
 
   if (!updated) {
@@ -49,8 +104,18 @@ export async function disburseLoanAction(
     };
   }
 
+  revalidatePath("/admin");
+  revalidatePath("/admin/loans");
   revalidatePath(`/admin/loan-assessments/${applicationId}`);
   revalidatePath("/admin/loan-assessments");
+  revalidatePath("/agent/loans");
+  revalidatePath("/agent/loan-assessments");
+  revalidatePath(`/agent/loan-assessments/${applicationId}`);
+  revalidatePath("/agent/agents");
+  revalidatePath("/account");
+  revalidatePath("/account/loans");
+  revalidatePath("/account/repay-loan");
+  revalidatePath("/account/track-loan");
   return { message: "Funds marked as disbursed." };
 }
 
@@ -77,6 +142,9 @@ export async function markLoanRepaidAction(
   const updated = await systemDb.maybeOne<{ id: string }>(
     `update loan_applications
       set loan_paid_off = true,
+          amount_paid = coalesce(approved_total_repayable, total_repayable),
+          last_payment_date = current_date,
+          next_payment_due = null,
           status = 'repaid',
           updated_at = now()
       where id = $1
@@ -93,7 +161,17 @@ export async function markLoanRepaidAction(
     };
   }
 
+  revalidatePath("/admin");
+  revalidatePath("/admin/loans");
   revalidatePath(`/admin/loan-assessments/${applicationId}`);
   revalidatePath("/admin/loan-assessments");
+  revalidatePath("/agent/loans");
+  revalidatePath("/agent/loan-assessments");
+  revalidatePath(`/agent/loan-assessments/${applicationId}`);
+  revalidatePath("/agent/agents");
+  revalidatePath("/account");
+  revalidatePath("/account/loans");
+  revalidatePath("/account/repay-loan");
+  revalidatePath("/account/track-loan");
   return { message: "Loan marked as repaid." };
 }

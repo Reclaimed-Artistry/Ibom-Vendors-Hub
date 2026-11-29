@@ -13,6 +13,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "test:db": "tsx scripts/test-db.ts",
+    "test:loans": "tsx scripts/test-loans-e2e.ts",
     "test:smoke": "tsx scripts/test-smoke.ts",
     "test:motion": "tsx scripts/test-site-motion.ts",
     "test:vendor-products": "tsx scripts/test-product-save-navigation.tsx && npm run test:multi-categories:http && npm run test:media:http",

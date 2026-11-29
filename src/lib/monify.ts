@@ -148,10 +148,11 @@ export async function verifyMonifyPayment(
       };
     }
 
+    const normalizedStatus = String(data?.status ?? data?.paymentStatus ?? "").trim().toLowerCase();
     const paid =
       data?.paid === true ||
-      data?.status === "paid" ||
-      data?.paymentStatus === "paid";
+      normalizedStatus === "paid" ||
+      normalizedStatus === "successful";
 
     return { paid };
   } catch (error) {

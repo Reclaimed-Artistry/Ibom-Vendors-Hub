@@ -491,6 +491,39 @@ function template(name: string, data: EmailData): RenderedEmail {
         ],
         cta: { label: "Respond to review", href: url("/vendor/reviews") },
       };
+    case "loan_confirmation":
+      return {
+        subject: data.subject ?? "Your loan application has been submitted · Ibom Vendors Hub",
+        heading: "Loan application received",
+        intro: data.message ?? `Hi ${data.name ?? "there"}, your loan application has been received and assigned to a loan officer.`,
+        rows: [
+          ["Reference", String(data.applicationReference ?? "")],
+          ["Loan type", String(data.loanType ?? "Pure Loan")],
+          ["Requested amount", String(data.loanAmount ?? "")],
+          ["Duration", `${String(data.durationMonths ?? "1")} month(s)`],
+          ["Monthly interest", `${String(data.interestRate ?? "10%")} (${String(data.monthlyInterest ?? "")})`],
+          ["Total repayable", String(data.totalRepayable ?? "")],
+          ["Repayment frequency", String(data.repaymentFrequency ?? "")],
+        ],
+        cta: { label: "Track my loan", href: url("/account/loans") },
+      };
+    case "loan_agent_notification":
+      return {
+        subject: data.subject ?? "New loan application assigned · Ibom Vendors Hub",
+        heading: "New loan application assigned",
+        intro: data.message ?? `A new loan application has been assigned to you for physical assessment.`,
+        rows: [
+          ["Reference", String(data.applicationReference ?? "")],
+          ["Applicant", String(data.applicantName ?? "")],
+          ["Phone", String(data.applicantPhone ?? "")],
+          ["Loan type", String(data.loanType ?? "")],
+          ["Requested amount", String(data.loanAmount ?? "")],
+          ["Duration", `${String(data.durationMonths ?? "1")} month(s)`],
+          ["Total repayable", String(data.totalRepayable ?? "")],
+          ["Sureties", `${String(data.surety1Name ?? "")}${data.surety2Name ? `, ${String(data.surety2Name)}` : ""}`],
+        ],
+        cta: { label: "Assess loan application", href: data.link ?? url("/agent/loan-assessments") },
+      };
     case "loan_approved":
       return {
         subject: `Your loan has been approved · Ibom Vendors Hub`,
@@ -502,6 +535,32 @@ function template(name: string, data: EmailData): RenderedEmail {
           href: data.link ?? url("/account/loans"),
         },
         footnote: `Repayments begin on your next scheduled due date. Keep this email for your records — it shows your approved amount, monthly payment, and repayment plan (${String(data.repaymentPlanType ?? "pure loan")}). If you have questions, reply to this email or contact support.`,
+      };
+    case "loan_rejected":
+      return {
+        subject: data.subject ?? "Loan application update · Ibom Vendors Hub",
+        heading: "Loan application update",
+        intro: data.message ?? `Thank you for your loan application.`,
+        rows: [
+          ["Reference", String(data.applicationReference ?? "")],
+          ["Requested amount", String(data.loanAmount ?? "")],
+          ["Notes", String(data.reason ?? "Assessment criteria were not met.")],
+        ],
+        cta: { label: "Apply again", href: data.link ?? url("/loan") },
+      };
+    case "loan_payment_recorded":
+    case "loan_paid_off":
+      return {
+        subject: data.subject ?? "Loan repayment update · Ibom Vendors Hub",
+        heading: data.template === "loan_paid_off" ? "Loan fully repaid ✅" : "Loan payment recorded",
+        intro: data.message ?? "Your loan repayment has been recorded.",
+        rows: [
+          ["Reference", String(data.applicationReference ?? "")],
+          ["Payment received", String(data.amountPaid ?? "")],
+          ["Total paid so far", String(data.totalPaid ?? "")],
+          ["Remaining balance", String(data.remainingBalance ?? "")],
+        ],
+        cta: { label: "View my loan", href: url("/account/loans") },
       };
 
     default:

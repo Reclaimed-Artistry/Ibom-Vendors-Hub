@@ -4,11 +4,21 @@ import { Logo } from "@/components/logo";
 import { CartButton } from "@/components/cart";
 import { SmartSearch } from "@/components/smart-search";
 import { getCurrentUser } from "@/lib/auth";
+import { getLoanAgentByEmail } from "@/lib/loan-agents";
 
 export async function SiteHeader() {
   const user = await getCurrentUser();
+  const isLoanOfficer = Boolean(user && user.role !== "super_admin" && getLoanAgentByEmail(user.email));
   const dashboardHref =
-    user?.role === "vendor" ? "/vendor" : user?.role === "customer" ? "/account" : user ? "/admin" : "/login";
+    user?.role === "vendor"
+      ? "/vendor"
+      : user?.role === "customer"
+        ? "/account"
+        : isLoanOfficer
+          ? "/agent/loans"
+          : user
+            ? "/admin"
+            : "/login";
 
   return (
     <header className="sticky top-0 z-40 w-full max-w-full border-b border-ink-100 bg-ink-50/90 backdrop-blur">
@@ -47,6 +57,10 @@ export async function SiteHeader() {
           ) : user.role === "vendor" ? (
             <Link href="/vendor" className="btn-primary hidden whitespace-nowrap sm:inline-flex">
               <LayoutDashboard className="size-4" /> Vendor dashboard
+            </Link>
+          ) : isLoanOfficer ? (
+            <Link href="/agent/loans" className="btn-primary hidden whitespace-nowrap sm:inline-flex">
+              <LayoutDashboard className="size-4" /> Loan Officer
             </Link>
           ) : (
             <Link href="/admin" className="btn-primary hidden whitespace-nowrap sm:inline-flex">

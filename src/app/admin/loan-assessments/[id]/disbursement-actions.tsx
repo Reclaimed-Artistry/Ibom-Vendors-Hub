@@ -20,11 +20,11 @@ export function DisbursementActions({
   moneySent,
   loanPaidOff,
 }: DisbursementActionsProps) {
-  const [disburseState, disburse] = useActionState(
+  const [disburseState, disburse, disbursePending] = useActionState(
     disburseLoanAction,
     {} as { error?: string; message?: string },
   );
-  const [repaidState, repaid] = useActionState(
+  const [repaidState, repaid, repaidPending] = useActionState(
     markLoanRepaidAction,
     {} as { error?: string; message?: string },
   );
@@ -32,17 +32,20 @@ export function DisbursementActions({
     null,
   );
 
-  const isDisbursed = moneySent;
-  const isRepaid = loanPaidOff;
+  const isDisbursed = moneySent || Boolean(disburseState.message);
+  const isRepaid = loanPaidOff || Boolean(repaidState.message);
+  const isApproved = status === "approved" || status === "disbursed" || status === "repaid";
 
   return (
-    <div className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm space-y-4">
+    <div className="mt-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm space-y-4">
       <h2 className="text-sm font-semibold text-brand-800 uppercase tracking-wider mb-1">
         Disbursement
       </h2>
       <p className="text-xs text-ink-500">
-        Current status:{ " " }
-        <span className="font-medium text-ink-900">{status.replace(/_/g, " ")}</span>
+        Current status:{" "}
+        <span className="font-medium text-ink-900">
+          {(isRepaid ? "repaid" : isDisbursed ? "disbursed" : status).replace(/_/g, " ")}
+        </span>
       </p>
 
       {disburseState.error ? (
@@ -56,57 +59,67 @@ export function DisbursementActions({
         <Alert tone="success">{repaidState.message}</Alert>
       ) : null}
 
-      {!isRepaid && (
-        <form action={disburse} className="space-y-3">
+      {!isApproved && (
+        <p className="text-xs text-ink-500">
+          Disbursement is only available for approved applications.
+        </p>
+      )}
+
+      {isApproved && !isRepaid && !isDisbursed && (
+        <form action={disburse} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="application_id" value={applicationId} />
-          {!isDisbursed ? (
+          {confirming === "disburse" ? (
+            <>
+              <Button type="submit" variant="primary" disabled={disbursePending}>
+                {disbursePending ? "Disbursing…" : "Confirm disbursement"}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirming(null)}
+                disabled={disbursePending}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : (
             <Button
+              type="button"
               variant="primary"
-              disabled={confirming === "disburse"}
               onClick={() => setConfirming("disburse")}
             >
-              {confirming === "disburse"
-                ? "Confirm disbursement"
-                : "Mark funds as disbursed"}
-            </Button>
-          ) : (
-            <Button variant="secondary" disabled>
-              Funds disbursed
-            </Button>
-          )}
-          {confirming === "disburse" && !isDisbursed && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirming(null)}
-              className="ml-2"
-            >
-              Cancel
+              Mark funds as disbursed
             </Button>
           )}
         </form>
       )}
 
       {isDisbursed && !isRepaid && (
-        <form action={repaid} className="space-y-3">
+        <form action={repaid} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="application_id" value={applicationId} />
-          <Button
-            variant="secondary"
-            disabled={confirming === "repaid"}
-            onClick={() => setConfirming("repaid")}
-          >
-            {confirming === "repaid"
-              ? "Confirm repayment"
-              : "Mark loan as repaid"}
-          </Button>
-          {confirming === "repaid" && (
+          {confirming === "repaid" ? (
+            <>
+              <Button type="submit" variant="primary" disabled={repaidPending}>
+                {repaidPending ? "Updating…" : "Confirm repayment"}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirming(null)}
+                disabled={repaidPending}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : (
             <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirming(null)}
-              className="ml-2"
+              type="button"
+              variant="secondary"
+              onClick={() => setConfirming("repaid")}
             >
-              Cancel
+              Mark loan as repaid
             </Button>
           )}
         </form>

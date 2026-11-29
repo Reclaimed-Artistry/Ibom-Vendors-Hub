@@ -1,0 +1,210 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CheckCircle2, CreditCard } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth";
+import { systemDb } from "@/lib/db";
+import { isMonifyConfigured } from "@/lib/monify";
+import { verifyLoanRepaymentAction } from "@/app/actions/loan-repayment";
+import { Alert, PageHeader } from "@/components/ui";
+import { formatMoney } from "@/lib/utils";
+import { RepayLoanForm } from "./repay-form";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Repay My Loan · Ibom Vendors Hub" };
+
+interface ActiveLoan {
+  id: string;
+  full_name: string;
+  status: string;
+  money_sent: boolean;
+  loan_amount_figures: number;
+  total_repayable: number;
+  amount_paid: number;
+  monthly_repayment_amount: number | null;
+  next_payment_due: string | null;
+  repayment_frequency: string;
+  duration_months: number;
+  payment_count: number;
+}
+
+export default async function RepayLoanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ref?: string; status?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login?next=/account/repay-loan");
+  }
+
+  const sp = await searchParams;
+  let verifyResult: { error?: string; message?: string; paid?: boolean } | null = null;
+  if (sp.ref) {
+    verifyResult = await verifyLoanRepaymentAction(sp.ref);
+  }
+
+  const loan = await systemDb.maybeOne<ActiveLoan>(
+    `select l.id, l.full_name, l.status, l.money_sent,
+            coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+            coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+            coalesce(l.amount_paid, 0) as amount_paid,
+            coalesce(l.approved_monthly_payment, l.monthly_repayment_amount) as monthly_repayment_amount,
+            l.next_payment_due, l.repayment_frequency, l.duration_months,
+            coalesce(l.payment_count, 0) as payment_count
+       from loan_applications l
+      where l.user_id = $1
+        and l.money_sent = true
+        and coalesce(l.loan_paid_off, false) = false
+      order by l.created_at desc
+      limit 1`,
+    [user.id],
+  );
+
+  if (!loan) {
+    return (
+      <div className="mx-auto max-w-lg py-6">
+        <PageHeader
+          title="Repay My Loan"
+          description="Make repayments towards your active disbursed loan."
+        />
+        {verifyResult?.message ? (
+          <div className="mb-4"><Alert tone="success">{verifyResult.message}</Alert></div>
+        ) : null}
+        {verifyResult?.error ? (
+          <div className="mb-4"><Alert tone="danger">{verifyResult.error}</Alert></div>
+        ) : null}
+        <div className="rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-sm">
+          <CreditCard className="mx-auto mb-4 size-10 text-ink-300" />
+          <h3 className="mb-2 text-lg font-semibold text-ink-900">
+            No active loan to repay
+          </h3>
+          <p className="mb-6 text-sm text-ink-500">
+            You don&apos;t have an active disbursed loan with an outstanding balance.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href="/account/loans" className="btn-secondary">
+              View my loans
+            </Link>
+            <Link href="/account" className="btn-primary">
+              Back to dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const totalRepayable = Number(loan.total_repayable ?? 0);
+  const amountPaid = Number(loan.amount_paid ?? 0);
+  const remainingBalance = Math.max(0, totalRepayable - amountPaid);
+  const isPaidOff = totalRepayable > 0 && amountPaid >= totalRepayable;
+  const monifyConfigured = isMonifyConfigured();
+  const progressPct = totalRepayable > 0 ? Math.min((amountPaid / totalRepayable) * 100, 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Repay My Loan"
+        description="Make repayments towards your active loan via Monify."
+      />
+
+      {verifyResult?.message ? <Alert tone="success">{verifyResult.message}</Alert> : null}
+      {verifyResult?.error ? <Alert tone="danger">{verifyResult.error}</Alert> : null}
+
+      <div className="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CreditCard className="size-5 text-brand-700" />
+            <h3 className="font-semibold text-ink-900">Active Loan</h3>
+          </div>
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              isPaidOff
+                ? "border-green-200 bg-green-50 text-green-700"
+                : "border-brand-200 bg-brand-50 text-brand-700"
+            }`}
+          >
+            {loan.status.charAt(0).toUpperCase() + loan.status.slice(1)}
+          </span>
+        </div>
+
+        <div className="mb-6 grid gap-3 text-center sm:grid-cols-4">
+          <div className="rounded-lg bg-ink-50 p-3">
+            <p className="mb-1 text-xs uppercase tracking-wider text-ink-400">Loan amount</p>
+            <p className="text-sm font-bold text-ink-900">{formatMoney(Number(loan.loan_amount_figures))}</p>
+          </div>
+          <div className="rounded-lg bg-ink-50 p-3">
+            <p className="mb-1 text-xs uppercase tracking-wider text-ink-400">Total repayable</p>
+            <p className="text-sm font-bold text-ink-900">{formatMoney(totalRepayable)}</p>
+          </div>
+          <div className="rounded-lg bg-ink-50 p-3">
+            <p className="mb-1 text-xs uppercase tracking-wider text-ink-400">Paid so far</p>
+            <p className="text-sm font-bold text-brand-700">{formatMoney(amountPaid)}</p>
+          </div>
+          <div className="rounded-lg bg-ink-50 p-3">
+            <p className="mb-1 text-xs uppercase tracking-wider text-ink-400">Remaining balance</p>
+            <p className="text-sm font-bold text-ink-900">{formatMoney(remainingBalance)}</p>
+          </div>
+        </div>
+
+        <div className="mb-6 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-ink-500">Repayment progress</span>
+            <span className="font-semibold text-ink-900">
+              {loan.payment_count} of {loan.duration_months} payment{loan.payment_count === 1 ? "" : "s"} recorded
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-ink-100">
+            <div
+              className="h-2 rounded-full bg-brand-600 transition-all duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {loan.next_payment_due && !isPaidOff && (
+          <div className="rounded-xl border border-ink-100 p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-medium text-ink-900">Next payment due</p>
+              <span className="text-xs font-medium text-brand-700">{loan.repayment_frequency}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 font-mono text-lg font-bold text-ink-900">
+              <span>{formatMoney(Number(loan.monthly_repayment_amount ?? 0))}</span>
+              <span>
+                {new Date(loan.next_payment_due).toLocaleDateString(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {isPaidOff && (
+          <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800">
+            <div className="mb-1 flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+              <p className="text-sm font-semibold">Loan fully repaid</p>
+            </div>
+            <p className="text-sm text-green-700">
+              You have fully repaid this loan. Thank you for your prompt repayments.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {!isPaidOff && monifyConfigured ? (
+        <RepayLoanForm loan={loan} />
+      ) : !isPaidOff ? (
+        <div className="rounded-2xl border border-ink-200 bg-amber-50 p-6">
+          <h3 className="text-sm font-semibold text-amber-800">Online repayment unavailable</h3>
+          <p className="mt-1 text-sm text-amber-700">
+            Monify online checkout is not configured on this deployment yet. Please pay through your assigned loan officer or contact support.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { BUSINESS_CATEGORY_NAMES_SQL } from "@/lib/business-categories";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Building2, CalendarClock, CreditCard, Flag, ShoppingBag, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, Building2, CalendarClock, CreditCard, FileText, Flag, ShoppingBag, Users, Wallet } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -12,10 +12,10 @@ import { ReviewCountdown } from "@/components/review-countdown";
 export const metadata: Metadata = { title: "Admin overview · Ibom Vendors Hub" };
 
 export default async function AdminOverviewPage() {
-  await requireAdmin();
+  const adminUser = await requireAdmin();
   const settings = await getSettings();
 
-  const [stats, pendingStores, recentVendors, payments, activity] = await Promise.all([
+  const [stats, pendingStores, recentVendors, payments, activity, loanStats, recentLoans] = await Promise.all([
     systemDb.maybeOne<{
       stores: number;
       active: number;
@@ -57,6 +57,28 @@ export default async function AdminOverviewPage() {
     systemDb.query<{ id: string; action: string; description: string | null; actor_role: string; created_at: string }>(
       `select id, action, description, actor_role, created_at from activity_logs order by created_at desc limit 8`,
     ),
+    systemDb.maybeOne<{ total: number; pending_assessment: number; approved: number; disbursed: number }>(
+      `select
+         count(*)::int as total,
+         count(*) filter (where assessment_status = 'pending')::int as pending_assessment,
+         count(*) filter (where status = 'approved')::int as approved,
+         count(*) filter (where status = 'disbursed')::int as disbursed
+       from loan_applications`,
+    ),
+    systemDb.query<{
+      id: string;
+      full_name: string;
+      loan_amount_figures: number;
+      status: string;
+      assessment_status: string;
+      agent_assigned: string | null;
+      created_at: string;
+    }>(
+      `select id, full_name, loan_amount_figures, status, assessment_status, agent_assigned, created_at
+         from loan_applications
+        order by case when assessment_status = 'pending' then 0 else 1 end, created_at desc
+        limit 5`,
+    ),
   ]);
 
   return (
@@ -64,6 +86,23 @@ export default async function AdminOverviewPage() {
       <PageHeader
         title="Platform overview"
         description={`Commission ${settings.commission_rate}% · trial ${settings.default_trial_days} days · ${settings.sandbox_payments ? "sandbox payments" : "live payments"}`}
+        actions={
+          adminUser.role === "super_admin" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin/loan-assessments" className="btn btn-secondary btn-sm">
+                <FileText className="size-3.5" /> Loan assessments
+                {(loanStats?.pending_assessment ?? 0) > 0 ? (
+                  <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    {loanStats?.pending_assessment}
+                  </span>
+                ) : null}
+              </Link>
+              <Link href="/admin/loans" className="btn btn-ghost btn-sm">
+                Loan overview
+              </Link>
+            </div>
+          ) : undefined
+        }
       />
 
 
@@ -164,6 +203,61 @@ export default async function AdminOverviewPage() {
           </ul>
         </Card>
       </div>
+
+      {adminUser.role === "super_admin" ? (
+        <Card>
+          <CardHeader
+            title="Loan assessments"
+            description={`${loanStats?.pending_assessment ?? 0} pending assessment · ${loanStats?.approved ?? 0} approved · ${loanStats?.disbursed ?? 0} disbursed (${loanStats?.total ?? 0} total)`}
+            action={
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/admin/loans" className="text-xs font-semibold text-ink-600 hover:text-brand-700 hover:underline">
+                  Loan overview
+                </Link>
+                <Link href="/admin/loan-assessments" className="text-sm font-semibold text-brand-700 hover:underline">
+                  All assessments
+                </Link>
+              </div>
+            }
+          />
+          {recentLoans.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="size-5" />}
+              title="No loan applications yet"
+              description="Submitted loan applications from the marketplace will appear here for physical assessment and disbursement."
+            />
+          ) : (
+            <ul className="divide-y divide-ink-100">
+              {recentLoans.map((loan) => (
+                <li key={loan.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <Link href={`/admin/loan-assessments/${loan.id}`} className="font-semibold text-ink-900 hover:text-brand-700">
+                      {loan.full_name}
+                    </Link>
+                    <p className="text-xs text-ink-500">
+                      {formatMoney(Number(loan.loan_amount_figures))} · Officer: {loan.agent_assigned ?? "Unassigned"} · {timeAgo(loan.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={loan.assessment_status === "pending" ? "warning" : "success"}>
+                      {loan.assessment_status}
+                    </Badge>
+                    <Badge tone={loan.status === "approved" ? "warning" : loan.status === "disbursed" || loan.status === "repaid" ? "success" : loan.status === "rejected" ? "danger" : "neutral"}>
+                      {loan.status}
+                    </Badge>
+                    <Link
+                      href={`/admin/loan-assessments/${loan.id}`}
+                      className={loan.assessment_status === "pending" ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+                    >
+                      {loan.assessment_status === "pending" ? "Assess" : "View"}
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
     </div>
   );
 }
