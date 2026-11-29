@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Clock,
+  FileText,
   Lock,
   MapPin,
   Package,
@@ -110,6 +111,9 @@ export default async function HomePage() {
               <span className="inline-flex items-center gap-1.5"><Truck className="size-4 text-brand-400" /> Delivery & pickup</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="size-4 text-brand-400" /> Live order tracking</span>
             </div>
+            <Link href="/loan" className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-gold-600 transition-colors">
+              <FileText className="size-4" /> Take a loan
+            </Link>
           </div>
 
           <div className="relative">
@@ -186,7 +190,7 @@ export default async function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <Lock className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">Secure Paystack payments</span>
+              <span className="text-sm font-medium text-ink-600">Secure payments</span>
             </div>
           </div>
         </div>
