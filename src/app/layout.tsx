@@ -3,6 +3,7 @@ import "./globals.css";
 import "./motion.css";
 import { CartProvider } from "@/components/cart";
 import { SiteMotion } from "@/components/site-motion";
+import { VisitBeacon } from "@/components/visit-beacon";
 import { BRAND_ICONS } from "@/lib/brand-assets";
 import { PUBLIC_ROBOTS, SITE_DESCRIPTION, siteUrl, siteVerification } from "@/lib/seo";
 
@@ -36,6 +37,9 @@ export const metadata: Metadata = {
   },
   applicationName: "Ibom Vendors Hub",
   icons: BRAND_ICONS,
+  other: {
+    "google-adsense-account": "ca-pub-8913201913917754",
+  },
 };
 
 export const dynamic = "force-dynamic";
@@ -56,6 +60,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="w-full max-w-full overflow-x-clip">
         <CartProvider>{children}</CartProvider>
         <SiteMotion />
+        <VisitBeacon />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8913201913917754"
+          crossOrigin="anonymous"
+        />
       </body>
     </html>
   );

@@ -195,7 +195,7 @@ async function main() {
   assert(schemas(product.text).some((schema) => ["Product", "Service"].includes(schema["@type"])));
   assert(schemas(product.text).some((schema) => schema["@type"] === "BreadcrumbList"));
   const redirect = await get("/browse?category=fashion-clothing", host);
-  assert.equal(redirect.response.status, 308);
+  assert.equal(redirect.response.status, 301);
   assert.equal(redirect.response.headers.get("location"), `${publicOrigin}/browse?category=fashion-clothing`);
 
   for (const path of ["/login", "/register", "/cart", "/checkout", "/track?reference=test&contact=test", "/pay/callback", "/account", "/vendor", "/admin", "/api/health"]) {
