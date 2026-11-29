@@ -112,8 +112,8 @@ export default async function BrowsePage({
         const artisanProfile = getCategoryBookingProfile(sp.category);
         return (
           <div className="mt-6 rounded-2xl border border-brand-200 bg-brand-50/70 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex flex-col items-start justify-between gap-4 lg:flex-row">
+              <div className="flex w-full min-w-0 items-start gap-3 lg:w-auto lg:flex-1">
                 <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand-700" />
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <div>

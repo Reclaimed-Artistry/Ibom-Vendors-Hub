@@ -97,13 +97,13 @@ export default async function AdminCustomerDetailPage({
               <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-700">
                 <Users className="size-5" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-ink-900">{customer.full_name}</p>
-                <p className="flex items-center gap-1.5 mt-0.5 text-sm text-ink-600">
-                  <Mail className="size-3.5 shrink-0" /> {customer.email}
+                <p className="mt-0.5 flex items-center gap-1.5 break-all text-sm text-ink-600">
+                  <Mail className="size-3.5 shrink-0" /> <span className="min-w-0">{customer.email}</span>
                 </p>
                 {customer.phone ? (
-                  <p className="mt-0.5 text-sm text-ink-600">
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-600">
                     <Phone className="size-3.5 shrink-0" /> {customer.phone}
                   </p>
                 ) : null}
@@ -136,7 +136,7 @@ export default async function AdminCustomerDetailPage({
               <ul className="divide-y divide-ink-100">
                 {transactions.map((tx) => (
                   <li key={tx.reference ?? tx.created_at} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-ink-900">
                         {tx.type === "credit" ? "Wallet top-up" : "Order paid with wallet"}
                       </p>
@@ -145,7 +145,7 @@ export default async function AdminCustomerDetailPage({
                         <p className="mt-0.5 text-xs text-ink-400">{tx.description}</p>
                       ) : null}
                     </div>
-                    <span className={`font-semibold ${tx.type === "credit" ? "text-emerald-600" : "text-red-600"}`}>
+                    <span className={`shrink-0 whitespace-nowrap font-semibold ${tx.type === "credit" ? "text-emerald-600" : "text-red-600"}`}>
                       {tx.type === "credit" ? "+" : "-"}{formatMoney(Number(tx.amount))}
                     </span>
                   </li>
@@ -164,13 +164,13 @@ export default async function AdminCustomerDetailPage({
               <ul className="divide-y divide-ink-100">
                 {orders.map((o) => (
                   <li key={o.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <span className="text-sm font-medium text-ink-900">{o.store_name}</span>
                       <p className="text-xs text-ink-500">{o.reference} · {formatDate(o.created_at)}</p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3">
                       <span className="text-xs text-ink-500 capitalize">{o.payment_status}</span>
-                      <span className="text-sm font-semibold">{formatMoney(Number(o.total))}</span>
+                      <span className="whitespace-nowrap text-sm font-semibold">{formatMoney(Number(o.total))}</span>
                     </div>
                   </li>
                 ))}

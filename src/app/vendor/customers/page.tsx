@@ -56,7 +56,7 @@ export default async function VendorCustomersPage({
       />
 
       <form className="card card-pad flex flex-wrap items-end gap-3" action="/vendor/customers">
-        <div className="min-w-0 w-full flex-1 sm:w-auto sm:min-w-56">
+        <div className="min-w-0 w-full sm:w-auto sm:min-w-56 sm:flex-1">
           <span className="label block">Search customers</span>
           <SmartSearch
             bare

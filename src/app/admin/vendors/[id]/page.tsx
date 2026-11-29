@@ -163,10 +163,10 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
           <Card>
             <CardHeader title="Storefront details" />
             <div className="card-pad grid gap-3 text-sm sm:grid-cols-2">
-              <p className="flex items-center gap-2 text-ink-600"><Store className="size-4 text-ink-400" /> {storefrontUrl(store.slug)}</p>
-              <p className="flex items-center gap-2 text-ink-600"><Mail className="size-4 text-ink-400" /> {store.email ?? store.owner_email}</p>
-              <p className="flex items-center gap-2 text-ink-600"><Phone className="size-4 text-ink-400" /> {store.phone ?? store.owner_phone ?? "—"}</p>
-              <p className="flex items-center gap-2 text-ink-600"><MapPin className="size-4 text-ink-400" /> {[store.address, store.city, store.state].filter(Boolean).join(", ") || "—"}</p>
+              <p className="flex items-center gap-2 break-all text-ink-600"><Store className="size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{storefrontUrl(store.slug)}</span></p>
+              <p className="flex items-center gap-2 break-all text-ink-600"><Mail className="size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{store.email ?? store.owner_email}</span></p>
+              <p className="flex items-center gap-2 text-ink-600"><Phone className="size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{store.phone ?? store.owner_phone ?? "—"}</span></p>
+              <p className="flex items-center gap-2 text-ink-600"><MapPin className="size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{[store.address, store.city, store.state].filter(Boolean).join(", ") || "—"}</span></p>
               <p className="text-ink-500">Category: <span className="font-medium text-ink-800">{store.category_name ?? "—"}</span></p>
               <p className="text-ink-500">Visibility: <span className="font-medium text-ink-800">{store.visibility}</span></p>
             </div>
@@ -231,7 +231,7 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
                 </div>
                 <div className="rounded-xl border border-ink-100 bg-ink-50/50 p-3 sm:col-span-2">
                   <dt className="text-xs font-medium text-ink-500">Proof of Residence ({proofOfResidenceLabel(kyc?.proof_of_residence_type)})</dt>
-                  <dd className="mt-1.5 flex items-center justify-between gap-2">
+                  <dd className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                     {kyc?.proof_of_residence_url ? (
                       <>
                         <span className="inline-flex items-center gap-1.5 text-ink-800">
@@ -263,12 +263,12 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
                     </SubmitButton>
                   </form>
                 ) : null}
-                <form action={verifyVendorKycAction} className="flex flex-1 items-center gap-2">
+                <form action={verifyVendorKycAction} className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:min-w-[18rem] sm:flex-1">
                   <input type="hidden" name="storeId" value={store.id} />
                   <input type="hidden" name="decision" value="rejected" />
                   <input
                     name="note"
-                    className="input py-1.5 text-xs"
+                    className="input min-w-[12rem] flex-1 py-1.5 text-xs"
                     placeholder="Optional note if requesting KYC re-upload…"
                   />
                   <SubmitButton className="btn-secondary btn-sm shrink-0" pendingLabel="Sending…">
@@ -286,11 +286,11 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
                 {orders.length === 0 ? <li className="px-5 py-3 text-sm text-ink-500">No orders yet.</li> : null}
                 {orders.map((order) => (
                   <li key={order.id} className="flex items-center justify-between gap-2 px-5 py-2.5 text-sm">
-                    <div>
-                      <p className="font-mono text-xs text-ink-800">{order.reference}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-xs text-ink-800">{order.reference}</p>
                       <p className="text-[11px] text-ink-400">{formatDateTime(order.created_at)}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 text-right">
                       <p className="font-semibold">{formatMoney(Number(order.total))}</p>
                       <p className="text-[11px] text-ink-400">{order.payment_status}</p>
                     </div>
@@ -305,7 +305,7 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
                 {products.length === 0 ? <li className="px-5 py-3 text-sm text-ink-500">No products yet.</li> : null}
                 {products.map((product) => (
                   <li key={product.id} className="flex items-center justify-between gap-2 px-5 py-2.5 text-sm">
-                    <span className="truncate text-ink-800">{product.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-ink-800">{product.name}</span>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="text-xs text-ink-500">{formatMoney(Number(product.price))}</span>
                       <form action={adminDeleteProductAction}>

@@ -250,8 +250,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <dl className="mt-2 divide-y divide-ink-100 overflow-hidden rounded-xl border border-ink-100">
                   {Object.entries(product.specifications).map(([key, value]) => (
                     <div key={key} className="grid grid-cols-2 gap-3 px-3 py-2 text-sm">
-                      <dt className="text-ink-500">{key}</dt>
-                      <dd className="font-medium text-ink-800">{value}</dd>
+                      <dt className="break-words text-ink-500">{key}</dt>
+                      <dd className="break-words font-medium text-ink-800">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -318,14 +318,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <ul className="space-y-4">
                 {reviews.map((review) => (
                   <li key={review.id} className="border-b border-ink-100 pb-4 last:border-0 last:pb-0">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-ink-900">{review.customer_name}</p>
                         {review.verified_purchase ? (
                           <Badge tone="success">Verified purchase</Badge>
                         ) : null}
                       </div>
-                      <span className="text-xs text-gold-600">{"★".repeat(review.rating)}</span>
+                      <span className="shrink-0 text-xs text-gold-600">{"★".repeat(review.rating)}</span>
                     </div>
                     {review.title ? <p className="mt-0.5 text-sm font-medium text-ink-800">{review.title}</p> : null}
                     <p className="mt-1 text-sm leading-6 text-ink-600">{review.comment}</p>
