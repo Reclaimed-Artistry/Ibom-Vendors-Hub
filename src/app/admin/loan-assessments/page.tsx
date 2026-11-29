@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
+import { getLoanAgentByEmail } from "@/lib/loan-agents";
 import { formatMoney, timeAgo } from "@/lib/utils";
 import { Badge, PageHeader } from "@/components/ui";
 
@@ -24,17 +26,37 @@ interface AssessmentRow {
 
 export default async function LoanAssessmentsPage() {
   const user = await requireAdmin();
+  const isLoanAgent = Boolean(getLoanAgentByEmail(user.email));
+  if (user.role !== "super_admin" && !isLoanAgent) {
+    redirect("/forbidden");
+  }
 
   const applications = await systemDb.query<AssessmentRow>(
-    `select l.id, l.full_name, u.email, l.phone_1, l.loan_amount_figures,
-            l.loan_type, l.total_repayable, l.status,
-            l.assessment_status, l.agent_assigned, l.agent_name,
-            l.created_at
+    user.role === "super_admin"
+      ? `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.status, l.assessment_status, l.agent_assigned, l.agent_name,
+                l.created_at
            from loan_applications l
            left join users u on u.id = l.user_id
           order by
             case when l.assessment_status = 'pending' then 0 else 1 end,
+            l.created_at desc`
+      : `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.status, l.assessment_status, l.agent_assigned, l.agent_name,
+                l.created_at
+           from loan_applications l
+           left join users u on u.id = l.user_id
+          where lower(l.agent_assigned) = lower($1)
+          order by
+            case when l.assessment_status = 'pending' then 0 else 1 end,
             l.created_at desc`,
+    user.role === "super_admin" ? [] : [user.email],
   );
 
   const pendingCount = applications.filter(

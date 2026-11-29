@@ -75,7 +75,7 @@ export function crawlerContext(host: string | null | undefined) {
 
 // Authenticated endpoints are not crawl targets. CSS, JS and images remain
 // crawlable; public transactional forms use noindex rather than a robots block.
-export const ROBOTS_DISALLOW = ["/api/", "/admin", "/vendor", "/account", "/auth/"];
+export const ROBOTS_DISALLOW = ["/api/", "/admin", "/agent", "/vendor", "/account", "/auth/"];
 
 export function robotsForHost(host: string | null): MetadataRoute.Robots {
   const context = crawlerContext(host);
@@ -88,7 +88,7 @@ export function robotsForHost(host: string | null): MetadataRoute.Robots {
 
 /** HTTP-level noindex also covers redirects, APIs and deployment aliases. */
 export function isNonIndexablePath(pathname: string) {
-  return /^\/(admin|vendor|account|api|auth|login|logout|register|forgot-password|reset-password|verify-email|cart|checkout|pay|track|forbidden|book|quote)(?:\/|$)/.test(pathname)
+  return /^\/(admin|vendor|account|agent|api|auth|login|logout|register|forgot-password|reset-password|verify-email|cart|checkout|pay|track|forbidden|book|quote)(?:\/|$)/.test(pathname)
     || /^\/s\/[^/]+\/(book|quote)(?:\/|$)/.test(pathname);
 }
 

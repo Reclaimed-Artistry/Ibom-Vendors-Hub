@@ -37,19 +37,34 @@ create index if not exists abandoned_carts_recovery_sent_idx on abandoned_carts(
 -- ----------------------------------------------------------------------------
 alter table if exists abandoned_carts enable row level security;
 
-create policy if not exists abandoned_carts_own on abandoned_carts
-  for all to authenticated
-  using (auth.uid() = user_id or user_id is null)
-  with check (auth.uid() = user_id or user_id is null);
-
-create policy if not exists abandoned_carts_admin on abandoned_carts
-  for all to authenticated
-  using (
-    exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
-  )
-  with check (
-    exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
-  );
+drop policy if exists abandoned_carts_own on abandoned_carts;
+drop policy if exists abandoned_carts_admin on abandoned_carts;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated')
+     and exists (
+       select 1 from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'auth' and p.proname = 'uid'
+     ) then
+    execute $pol$
+      create policy abandoned_carts_own on abandoned_carts
+        for all to authenticated
+        using (auth.uid() = user_id or user_id is null)
+        with check (auth.uid() = user_id or user_id is null)
+    $pol$;
+    execute $pol$
+      create policy abandoned_carts_admin on abandoned_carts
+        for all to authenticated
+        using (
+          exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
+        )
+        with check (
+          exists (select 1 from users where id = auth.uid() and role in ('admin','super_admin'))
+        )
+    $pol$;
+  end if;
+end $$;
 
 commit;
 

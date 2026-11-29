@@ -52,15 +52,15 @@ interface AgentLoanAssessFormProps {
 }
 
 export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
-  const [state, formAction] = useActionState(
-    async (prev: AssessmentState | null, form: FormData) => {
-      return submitLoanAssessmentAction(prev as AssessmentState, form);
-    },
-    null,
+  const [state, formAction, isPending] = useActionState(
+    submitLoanAssessmentAction,
+    {} as AssessmentState,
   );
 
-  const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
-  const [approvedAmountInput, setApprovedAmountInput] = useState("");
+  const [decision, setDecision] = useState<"approve" | "reject">("approve");
+  const [approvedAmountInput, setApprovedAmountInput] = useState(
+    String(app.loan_amount_figures),
+  );
   const prevDecisionRef = useRef(decision);
 
   useEffect(() => {
@@ -68,9 +68,11 @@ export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
       prevDecisionRef.current = decision;
       if (decision !== "approve") {
         setApprovedAmountInput("");
+      } else if (!approvedAmountInput) {
+        setApprovedAmountInput(String(app.loan_amount_figures));
       }
     }
-  }, [decision]);
+  }, [decision, approvedAmountInput, app.loan_amount_figures]);
 
   return (
     <div className="container-page py-10 max-w-5xl mx-auto ivh-animate-in">
@@ -263,6 +265,49 @@ export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
           </div>
         </div>
 
+        {/* Physical assessment checklist */}
+        <div className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+          <h2 className="text-sm font-semibold text-brand-800 uppercase tracking-wider mb-4">
+            Physical assessment — tick what you observed
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="proof_of_residence" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Proof of residence</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="proof_of_business_ownership" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Proof of business ownership</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="collateral" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Collateral inspected</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="applicant_identity" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Applicant identity verified</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="surety_contacts" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Surety contacts verified</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 border rounded-lg bg-ink-50/50 cursor-pointer hover:bg-ink-100 transition-colors">
+              <input name="business_premises_visited" type="checkbox" className="size-4 text-brand-600" />
+              <span className="text-sm text-ink-900">Business premises visited</span>
+            </label>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label mb-1">Collateral type (optional)</label>
+              <input name="collateral_type" className="input" placeholder="e.g. Vehicle, Land, Equipment" />
+            </div>
+            <div>
+              <label className="label mb-1">Collateral estimated value (optional)</label>
+              <input name="collateral_value" className="input" placeholder="e.g. ₦500,000" />
+            </div>
+          </div>
+        </div>
+
         {/* Assessment form */}
         <div className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
           <h2 className="text-sm font-semibold text-brand-800 uppercase tracking-wider mb-4">
@@ -308,12 +353,13 @@ export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
                   name="approved_amount"
                   type="number"
                   step="0.01"
-                  min="0"
-                  defaultValue={app.loan_amount_figures}
-                  value={decision === "approve" ? approvedAmountInput : undefined}
+                  min="1"
+                  max={app.loan_amount_figures}
+                  required
+                  value={approvedAmountInput}
                   onChange={(e) => setApprovedAmountInput(e.target.value)}
                   className="input"
-                  placeholder="0.00"
+                  placeholder={String(app.loan_amount_figures)}
                 />
               </div>
             )}
@@ -330,7 +376,7 @@ export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 mt-4">
             <label className="text-xs font-semibold text-ink-400 uppercase tracking-wider">
               Assessment notes
             </label>
@@ -344,10 +390,10 @@ export function AgentLoanAssessForm({ app }: AgentLoanAssessFormProps) {
 
           <div className="flex items-center gap-4 pt-4">
             <ConfirmSubmit
-              className={`btn btn-danger btn-sm ${!decision || (decision === "approve" && !approvedAmountInput) ? "opacity-50 pointer-events-none" : ""}`}
+              className={`btn-primary btn-sm ${isPending || (decision === "approve" && !approvedAmountInput) ? "opacity-50 pointer-events-none" : ""}`}
               message="Once submitted, this decision cannot be changed. Are you sure?"
             >
-              Submit assessment
+              {isPending ? "Recording assessment…" : "Submit assessment"}
             </ConfirmSubmit>
             <p className="text-xs text-ink-400">
               Once submitted, this decision cannot be changed.

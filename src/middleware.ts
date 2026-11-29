@@ -45,6 +45,7 @@ const LOAN_AGENT_ALLOWED_PATHS = [
   "/agent/agents",
   "/admin/loan-assessments",
   "/admin/loans",
+  "/admin/notifications",
   "/login",
   "/logout",
   "/forbidden",
@@ -52,6 +53,7 @@ const LOAN_AGENT_ALLOWED_PATHS = [
 
 function isLoanAgentAllowedPath(pathname: string): boolean {
   if (LOAN_AGENT_ALLOWED_PATHS.includes(pathname)) return true;
+  if (pathname.startsWith("/agent/loan-assessments/")) return true;
   if (pathname.startsWith("/admin/loan-assessments/")) return true;
   if (pathname.startsWith("/_next")) return true;
   if (pathname.startsWith("/api")) return true;
@@ -60,8 +62,8 @@ function isLoanAgentAllowedPath(pathname: string): boolean {
 }
 
 // Platform routes must never be rewritten into non-existent tenant pages.
-const PUBLIC_PLATFORM_ROUTES = /^\/(browse|stores|about|contact|terms|privacy|sell)(?:\/|$)/;
-const PLATFORM_ROUTES = /^\/(checkout|cart|pay|login|logout|register|forgot-password|reset-password|verify-email|auth|account|vendor|admin|track|forbidden)(?:\/|$)/;
+const PUBLIC_PLATFORM_ROUTES = /^\/(browse|stores|about|contact|terms|privacy|sell|loan)(?:\/|$)/;
+const PLATFORM_ROUTES = /^\/(checkout|cart|pay|login|logout|register|forgot-password|reset-password|verify-email|auth|account|vendor|admin|agent|track|forbidden)(?:\/|$)/;
 const PUBLIC_BRAND_PATHS = new Set<string>(PUBLIC_BRAND_ASSET_PATHS);
 const CRAWLER_PATHS = new Set(["/robots.txt", "/sitemap.xml"]);
 const PASSTHROUGH_PREFIXES = ["/api", "/_next", "/s/", "/uploads/", "/favicon", "/images", "/brand/"];
@@ -135,7 +137,7 @@ export async function middleware(request: NextRequest) {
     if (
       sessionUser &&
       sessionUser.role !== "super_admin" &&
-      getLoanAgents().some((agent) => agent.email === sessionUser.email) &&
+      getLoanAgents().some((agent) => agent.email === sessionUser.email.trim().toLowerCase()) &&
       !isLoanAgentAllowedPath(pathname)
     ) {
       return applyNoStoreHeaders(NextResponse.redirect(new URL("/agent/loans", request.nextUrl.origin)), request);

@@ -5,12 +5,13 @@ import { requireUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { formatMoney, formatDate, timeAgo } from "@/lib/utils";
 import { ButtonLink, Card, CardHeader, EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/ui";
+import { LoanRepaymentCard } from "./loan-repayment-card";
 
 export const metadata: Metadata = { title: "Account overview · Ibom Vendors Hub" };
 
 export default async function AccountOverviewPage() {
   const user = await requireUser(["customer", "vendor", "admin", "super_admin"]);
-  const [stats, orders, bookings, notifications] = await Promise.all([
+  const [stats, orders, bookings, notifications, activeLoan] = await Promise.all([
     systemDb.maybeOne<{ orders: number; spend: number; reviews: number; quotes: number }>(
       `select
          (select count(*)::int from orders where lower(customer_email) = lower($1)) as orders,
@@ -38,6 +39,36 @@ export default async function AccountOverviewPage() {
     systemDb.query<{ id: string; title: string; body: string | null; created_at: string; action_url: string | null }>(
       `select id, title, body, created_at, action_url from notifications
         where user_id = $1 order by created_at desc limit 4`,
+      [user.id],
+    ),
+    systemDb.maybeOne<{
+      id: string;
+      full_name: string;
+      status: string;
+      money_sent: boolean;
+      loan_paid_off: boolean;
+      loan_amount_figures: number;
+      total_repayable: number;
+      amount_paid: number;
+      monthly_repayment_amount: number | null;
+      next_payment_due: string | null;
+      repayment_frequency: string;
+      duration_months: number;
+      payment_count: number;
+    }>(
+      `select id, full_name, status, coalesce(money_sent, false) as money_sent,
+              coalesce(loan_paid_off, false) as loan_paid_off,
+              coalesce(approved_amount, loan_amount_figures) as loan_amount_figures,
+              coalesce(approved_total_repayable, total_repayable) as total_repayable,
+              coalesce(amount_paid, 0) as amount_paid,
+              coalesce(approved_monthly_payment, monthly_repayment_amount) as monthly_repayment_amount,
+              next_payment_due, repayment_frequency, duration_months,
+              coalesce(payment_count, 0) as payment_count
+         from loan_applications
+        where user_id = $1
+          and status in ('pending', 'approved', 'disbursed')
+        order by created_at desc
+        limit 1`,
       [user.id],
     ),
   ]);
@@ -86,6 +117,8 @@ export default async function AccountOverviewPage() {
         <StatCard label="Open quotations" value={stats?.quotes ?? 0} hint="Awaiting your response" icon={<FileText className="size-4" />} />
         <StatCard label="Reviews written" value={stats?.reviews ?? 0} hint="Thank you for the feedback" icon={<Star className="size-4" />} />
       </div>
+
+      {activeLoan ? <LoanRepaymentCard loan={activeLoan} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

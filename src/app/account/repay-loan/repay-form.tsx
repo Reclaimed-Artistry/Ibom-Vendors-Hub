@@ -29,9 +29,7 @@ function digitsOnly(value: string): string {
 }
 
 export function RepayLoanForm({ loan }: RepayLoanFormProps) {
-  const [state, formAction] = useActionState(initiateLoanRepaymentAction, {});
-  const [amountToPay, setAmountToPay] = useState<string>("");
-  const [rawAmount, setRawAmount] = useState<number | null>(null);
+  const [state, formAction, isPending] = useActionState(initiateLoanRepaymentAction, {});
   const redirected = useRef(false);
 
   // Auto-redirect to Monify checkout when URL is available.
@@ -47,6 +45,9 @@ export function RepayLoanForm({ loan }: RepayLoanFormProps) {
     loan.total_repayable - loan.amount_paid,
   );
   const defaultAmount = loan.monthly_repayment_amount ?? remainingBalance;
+  const [rawAmount, setRawAmount] = useState<number | null>(
+    defaultAmount > 0 ? Math.min(Math.round(defaultAmount), Math.round(remainingBalance)) : null,
+  );
 
   const formatted = (value: number) =>
     new Intl.NumberFormat("en-NG", {
@@ -56,7 +57,6 @@ export function RepayLoanForm({ loan }: RepayLoanFormProps) {
 
   function handleAmountChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = digitsOnly(e.target.value);
-    setAmountToPay(raw);
     setRawAmount(raw ? Number(raw) : null);
   }
 
@@ -113,9 +113,9 @@ export function RepayLoanForm({ loan }: RepayLoanFormProps) {
             <Button
               type="submit"
               className="w-full"
-              disabled={!!state.checkoutUrl || !!state.error || !rawAmount}
+              disabled={isPending || !!state.checkoutUrl || !rawAmount}
             >
-              {state.checkoutUrl ? "Redirecting to Monify…" : "Pay with Monify"}
+              {isPending ? "Initialising…" : state.checkoutUrl ? "Redirecting to Monify…" : "Pay with Monify"}
             </Button>
           </div>
         </div>

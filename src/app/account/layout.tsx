@@ -24,6 +24,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
     { href: "/account", label: "Overview", icon: "overview" },
     { href: "/account/orders", label: "Orders", icon: "orders" },
     { href: "/account/quotations", label: "Quotations", icon: "quotations" },
+    { href: "/account/loans", label: "My loans", icon: "subscription" },
     { href: "/account/bookings", label: "Bookings", icon: "bookings" },
     { href: "/account/addresses", label: "Addresses", icon: "store" },
     { href: "/account/reviews", label: "My reviews", icon: "reviews" },

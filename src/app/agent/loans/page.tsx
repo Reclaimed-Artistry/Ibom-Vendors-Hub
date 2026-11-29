@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { getLoanAgentByEmail } from "@/lib/loan-agents";
@@ -46,7 +47,7 @@ interface LoanRow {
 }
 
 export default async function AgentLoansPage() {
-  const user = await requireUser(["admin"]);
+  const user = await requireUser();
   if (!getLoanAgentByEmail(user.email)) {
     redirect("/forbidden");
   }
@@ -63,33 +64,39 @@ export default async function AgentLoansPage() {
          count(*) filter (where status = 'rejected')::int as rejected,
          count(*) filter (where status = 'defaulted')::int as defaulted,
          count(*) filter (where status = 'disbursed' and loan_paid_off = false and next_payment_due < now())::int as overdue,
-         coalesce(sum(loan_amount_figures),0)::numeric as total_amount_lent,
+         coalesce(sum(coalesce(approved_amount, loan_amount_figures)) filter (where status in ('disbursed','repaid','defaulted')),0)::numeric as total_amount_lent,
          coalesce(sum(amount_paid),0)::numeric as total_amount_repaid,
-         (coalesce(sum(total_repayable),0) - coalesce(sum(amount_paid),0))::numeric as outstanding_balance
+         coalesce(sum(greatest(coalesce(approved_total_repayable, total_repayable) - coalesce(amount_paid, 0), 0)) filter (where status in ('disbursed','defaulted') and loan_paid_off = false),0)::numeric as outstanding_balance
        from loan_applications
-      where agent_assigned = $1`,
+      where lower(agent_assigned) = lower($1)`,
       [agentEmail],
     ),
     systemDb.query<LoanRow>(
-      `select l.id, l.full_name, u.email, l.phone_1, l.loan_amount_figures,
-                l.loan_type, l.total_repayable, l.amount_paid, l.status,
+      `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.amount_paid, l.status,
                 l.assessment_status, l.agent_decision, l.agent_name,
                 l.money_sent, l.loan_paid_off, l.next_payment_due,
                 l.repayment_frequency, l.duration_months, l.created_at,
                 l.agent_assigned
            from loan_applications l
            left join users u on u.id = l.user_id
-          where l.agent_assigned = $1
+          where lower(l.agent_assigned) = lower($1)
           order by l.created_at desc`,
       [agentEmail],
     ),
     systemDb.query<LoanRow>(
-      `select l.id, l.full_name, u.email, l.phone_1, l.loan_amount_figures,
-                l.loan_type, l.total_repayable, l.amount_paid, l.status,
+      `select l.id, l.full_name, u.email, l.phone_1,
+                coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
+                l.loan_type,
+                coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
+                l.amount_paid, l.status,
                 l.next_payment_due, l.repayment_frequency, l.agent_name
            from loan_applications l
            left join users u on u.id = l.user_id
-          where l.agent_assigned = $1
+          where lower(l.agent_assigned) = lower($1)
             and l.status = 'disbursed'
             and l.loan_paid_off = false
             and l.next_payment_due < now()
@@ -108,7 +115,7 @@ export default async function AgentLoansPage() {
       <div className="ivh-animate-in ivh-stagger-1">
         <PageHeader
           title="My Loans"
-          description={`Loan applications assigned to you ({agentEmail}). Review and assess loans from your dashboard.`}
+          description={`Loan applications assigned to you (${agentEmail}). Review and assess loans from your dashboard.`}
         />
         <p className="mt-1 text-xs text-ink-500">
           Signed in as <strong>{user.fullName}</strong> · {agentEmail}
@@ -245,9 +252,12 @@ export default async function AgentLoansPage() {
                         className="hover:bg-ink-50 transition-colors"
                       >
                         <td className="px-5 py-3">
-                          <div className="font-medium text-ink-900">
+                          <Link
+                            href={`/agent/loan-assessments/${loan.id}`}
+                            className="font-medium text-ink-900 hover:text-brand-700 hover:underline"
+                          >
                             {loan.full_name}
-                          </div>
+                          </Link>
                           <p className="text-xs text-ink-500">
                             {loan.email ?? "—"}
                           </p>
@@ -271,11 +281,13 @@ export default async function AgentLoansPage() {
                             {formatMoney(loan.amount_paid)}
                           </p>
                           <p className="text-xs text-ink-400">
-                            {Math.round(
-                              (Number(loan.amount_paid) /
-                                Number(loan.total_repayable)) *
-                                100,
-                            )}%
+                            {Number(loan.total_repayable) > 0
+                              ? Math.round(
+                                  (Number(loan.amount_paid) /
+                                    Number(loan.total_repayable)) *
+                                    100,
+                                )
+                              : 0}%
                           </p>
                         </td>
                         <td className="px-5 py-3">

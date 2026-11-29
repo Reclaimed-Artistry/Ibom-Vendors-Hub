@@ -2,6 +2,7 @@ import { NO_INDEX } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { systemDb } from "@/lib/db";
 import { getLoanAgentByEmail } from "@/lib/loan-agents";
 import { redirect } from "next/navigation";
 import { DashboardNav, LogoutButton, MobileNav, type DashboardNavItem } from "@/components/dashboard-nav";
@@ -21,10 +22,22 @@ export default async function AgentLayout({ children }: { children: React.ReactN
   }
 
   const agent = getLoanAgentByEmail(user.email);
+  const pendingRow = await systemDb.maybeOne<{ pending: number }>(
+    `select count(*)::int as pending
+       from loan_applications
+      where lower(agent_assigned) = lower($1)
+        and assessment_status = 'pending'`,
+    [user.email],
+  );
 
   const nav: DashboardNavItem[] = [
     { href: "/agent/loans", label: "My Loans", icon: "audit" },
-    { href: "/agent/loan-assessments", label: "Assessments", icon: "audit" },
+    {
+      href: "/agent/loan-assessments",
+      label: "Assessments",
+      icon: "audit",
+      badge: pendingRow?.pending || undefined,
+    },
     { href: "/agent/agents", label: "All Agents", icon: "customers" },
   ];
 

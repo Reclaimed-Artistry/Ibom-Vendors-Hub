@@ -111,10 +111,6 @@ export async function saveLoanApplicationAction(
     { name: "duration_months", label: "Loan Duration (months)", value: form.get("duration_months") },
     { name: "repayment_frequency", label: "Repayment Frequency", value: form.get("repayment_frequency") },
     { name: "date_received", label: "Date Received", value: form.get("date_received") },
-    { name: "creditor_name", label: "Creditor / Lender Name", value: form.get("creditor_name") },
-    { name: "bank_name", label: "Bank Name", value: form.get("bank_name") },
-    { name: "account_name", label: "Account Name", value: form.get("account_name") },
-    { name: "account_number", label: "Account Number", value: form.get("account_number") },
   ];
 
   for (const field of requiredStringFields) {
@@ -291,7 +287,7 @@ export async function saveLoanApplicationAction(
         monthlyInterestAmount,
         totalInterest,
         totalRepayable,
-        assignedAgent.email,
+        assignedAgent.email.trim().toLowerCase() || null,
         assignedAgent.name,
         // Remaining terms
         String(form.get("repayment_frequency") ?? ""),
@@ -351,35 +347,37 @@ export async function saveLoanApplicationAction(
     }).catch((err) => console.error("applicant loan email failed", err));
 
     // 2. Notification email to the system-selected loan agent.
-    await sendEmail({
-      to: assignedAgent.email,
-      template: "loan_agent_notification",
-      dedupeKey: `loan-agent-notification-${reference}`,
-      data: {
-        name: assignedAgent.name,
-        email: assignedAgent.email,
-        subject: `New loan application: ${fullName}`,
-        message: `A new loan application from ${fullName} has been assigned to you for review.`,
-        applicationReference: reference,
-        applicantName: fullName,
-        applicantEmail,
-        applicantPhone,
-        loanAmount,
-        interestRate: `${interestRate}%`,
-        repaymentFrequency,
-        dateReceived,
-        loanType: loanType === "financial_lease" ? "Financial Lease" : "Pure Loan",
-        durationMonths: String(durationMonths),
-        monthlyInterest: formatMoney(monthlyInterestAmount, "NGN"),
-        totalInterest: formatMoney(totalInterest, "NGN"),
-        totalRepayable: formatMoney(totalRepayable, "NGN"),
-        surety1Name,
-        surety2Name,
-        agentName: assignedAgent.name,
-        agentPhone: assignedAgent.phone,
-        link: url("/admin"),
-      },
+    if (assignedAgent.email) {
+      await sendEmail({
+        to: assignedAgent.email,
+        template: "loan_agent_notification",
+        dedupeKey: `loan-agent-notification-${reference}`,
+        data: {
+          name: assignedAgent.name,
+          email: assignedAgent.email,
+          subject: `New loan application: ${fullName}`,
+          message: `A new loan application from ${fullName} has been assigned to you for review.`,
+          applicationReference: reference,
+          applicantName: fullName,
+          applicantEmail,
+          applicantPhone,
+          loanAmount,
+          interestRate: `${interestRate}%`,
+          repaymentFrequency,
+          dateReceived,
+          loanType: loanType === "financial_lease" ? "Financial Lease" : "Pure Loan",
+          durationMonths: String(durationMonths),
+          monthlyInterest: formatMoney(monthlyInterestAmount, "NGN"),
+          totalInterest: formatMoney(totalInterest, "NGN"),
+          totalRepayable: formatMoney(totalRepayable, "NGN"),
+          surety1Name,
+          surety2Name,
+          agentName: assignedAgent.name,
+          agentPhone: assignedAgent.phone,
+          link: url(`/agent/loan-assessments/${reference}`),
+        },
       }).catch((err) => console.error("agent loan email failed", err));
+    }
 
     // 3. Notification email to all active super admins.
     try {
@@ -426,6 +424,15 @@ export async function saveLoanApplicationAction(
     }
 
     revalidatePath("/loan");
+    revalidatePath("/admin");
+    revalidatePath("/admin/loans");
+    revalidatePath("/admin/loan-assessments");
+    revalidatePath("/agent/loans");
+    revalidatePath("/agent/loan-assessments");
+    revalidatePath("/agent/agents");
+    revalidatePath("/account");
+    revalidatePath("/account/loans");
+    revalidatePath("/account/track-loan");
     return {
       message:
         "Your loan application has been submitted successfully. A confirmation email has been sent to you, and a loan officer will contact you shortly.",

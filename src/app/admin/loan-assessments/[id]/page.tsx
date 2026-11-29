@@ -48,6 +48,7 @@ interface LoanApplicationRow {
   status: string;
   assessment_status: string;
   assessed_by: string | null;
+  assessed_by_name: string | null;
   assessed_at: string | null;
   agent_decision: string | null;
   agent_decision_notes: string | null;
@@ -59,7 +60,15 @@ interface LoanApplicationRow {
   approved_total_repayable: number | null;
   approved_monthly_payment: number | null;
   repayment_plan_type: string | null;
-  repayment_schedule: string | null;
+  repayment_schedule:
+    | string
+    | Array<{
+        installment: number;
+        due_offset_months: number;
+        amount: number;
+        description: string;
+      }>
+    | null;
   agent_approved_at: string | null;
   created_at: string;
   // Surety 1
@@ -120,9 +129,11 @@ export default async function LoanAssessmentPage({
   const { id } = await params;
 
     const app = await systemDb.maybeOne<LoanApplicationRow>(
-    `select l.*, u.email, l.money_sent, l.loan_paid_off
+    `select l.*, u.email, l.money_sent, l.loan_paid_off,
+            coalesce(assessor.full_name, assessor.email, l.agent_name) as assessed_by_name
        from loan_applications l
        left join users u on u.id = l.user_id
+       left join users assessor on assessor.id = l.assessed_by
       where l.id = $1`,
     [id],
   );
@@ -130,6 +141,17 @@ export default async function LoanAssessmentPage({
   if (!app) {
     return notFoundUI();
   }
+
+  const parsedSchedule = Array.isArray(app.repayment_schedule)
+    ? app.repayment_schedule
+    : typeof app.repayment_schedule === "string" && app.repayment_schedule.trim()
+      ? (JSON.parse(app.repayment_schedule) as Array<{
+          installment: number;
+          due_offset_months: number;
+          amount: number;
+          description: string;
+        }>)
+      : [];
 
   if (app.assessment_status === "completed") {
     return (
@@ -140,10 +162,10 @@ export default async function LoanAssessmentPage({
         />
         <Alert tone="info">
           <p>
-            Decision:{ " " }
+            Decision:{" "}
             <strong>{app.agent_decision}</strong>. Assessed{" "}
             {app.assessed_at ? formatDate(app.assessed_at) : "on record"} by{" "}
-            {app.assessed_by ?? "a loan officer"}.
+            {app.assessed_by_name ?? "a loan officer"}.
           </p>
           {app.agent_decision_notes && (
             <p className="mt-2 text-sm text-ink-500">
@@ -231,7 +253,7 @@ export default async function LoanAssessmentPage({
                   </p>
                 </div>
               </div>
-              {app.repayment_schedule && (
+              {parsedSchedule.length > 0 && (
                 <div className="mt-3">
                   <p className="text-xs font-semibold text-ink-600 mb-1">
                     Repayment schedule
@@ -255,12 +277,7 @@ export default async function LoanAssessmentPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {(JSON.parse(app.repayment_schedule) as Array<{
-                          installment: number;
-                          due_offset_months: number;
-                          amount: number;
-                          description: string;
-                        }>).map((item) => (
+                        {parsedSchedule.map((item) => (
                           <tr key={item.installment} className="border-b border-brand-100/50">
                             <td className="px-2 py-1 text-xs text-ink-600">
                               {item.installment}

@@ -45,18 +45,18 @@ export default async function AgentAllAgentsPage() {
     outstanding_balance: number;
   }>(
     `select
-       agent_assigned as agent_email,
+       lower(agent_assigned) as agent_email,
        count(*)::int as total_applications,
        count(*) filter (where assessment_status = 'pending')::int as pending_assessment,
        count(*) filter (where status = 'approved')::int as approved,
        count(*) filter (where status = 'disbursed')::int as disbursed,
        count(*) filter (where status = 'repaid')::int as repaid,
        count(*) filter (where status = 'rejected')::int as rejected,
-       coalesce(sum(loan_amount_figures),0)::numeric as total_amount_lent,
+       coalesce(sum(coalesce(approved_amount, loan_amount_figures)) filter (where status in ('disbursed','repaid','defaulted')),0)::numeric as total_amount_lent,
        coalesce(sum(amount_paid),0)::numeric as total_amount_repaid,
-       (coalesce(sum(total_repayable),0) - coalesce(sum(amount_paid),0))::numeric as outstanding_balance
+       coalesce(sum(greatest(coalesce(approved_total_repayable, total_repayable) - coalesce(amount_paid, 0), 0)) filter (where status in ('disbursed','defaulted') and loan_paid_off = false),0)::numeric as outstanding_balance
      from loan_applications
-     group by agent_assigned`,
+     group by lower(agent_assigned)`,
   );
 
   const statsByEmail = new Map(

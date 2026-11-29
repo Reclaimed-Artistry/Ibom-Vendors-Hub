@@ -6,12 +6,14 @@ import { completeGoogleSignIn, GoogleAuthError } from "@/lib/google-auth";
 import { logActivity } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
+import { getLoanAgentByEmail } from "@/lib/loan-agents";
 
 export const dynamic = "force-dynamic";
 
 type Role = "super_admin" | "admin" | "vendor" | "customer";
 
-function home(role: Role) {
+function home(role: Role, email: string) {
+  if (role !== "super_admin" && getLoanAgentByEmail(email)) return "/agent/loans";
   if (role === "super_admin" || role === "admin") return "/admin";
   if (role === "vendor") return "/vendor";
   return "/account";
@@ -137,6 +139,6 @@ export async function GET(request: Request) {
 
   // A brand-new account lands on its profile with a welcome flag so the first
   // screen explains what to complete rather than showing an empty dashboard.
-  const destination = pendingNext ?? (created ? "/account?welcome=google" : home(user.role));
+  const destination = pendingNext ?? (created ? "/account?welcome=google" : home(user.role, user.email));
   return NextResponse.redirect(`${appUrl()}${destination}`);
 }

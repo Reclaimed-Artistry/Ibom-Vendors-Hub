@@ -38,10 +38,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const [pending, unread] = await Promise.all([
-    systemDb.maybeOne<{ pending: number; requests: number; messages: number }>(
+    systemDb.maybeOne<{ pending: number; requests: number; messages: number; pending_loans: number }>(
       `select (select count(*)::int from stores where status = 'pending') as pending,
               (select count(*)::int from subdomain_change_requests where status = 'pending') as requests,
-              (select count(*)::int from customer_messages where status in ('new','open')) as messages`,
+              (select count(*)::int from customer_messages where status in ('new','open')) as messages,
+              (select count(*)::int from loan_applications where assessment_status = 'pending') as pending_loans`,
     ),
     systemDb.maybeOne<{ count: number }>(`select count(*)::int as count from notifications where user_id = $1 and read_at is null`, [user.id]),
   ]);
@@ -58,7 +59,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/messages", label: "Messages", icon: "messages", badge: pending?.messages || undefined },
     { href: "/admin/emails", label: "Emails", icon: "emails" },
     ...(user.role === "super_admin" || Boolean(getLoanAgentByEmail(user.email))
-      ? [{ href: "/admin/loan-assessments", label: "Loan assessments", icon: "audit" as const }]
+      ? [{ href: "/admin/loan-assessments", label: "Loan assessments", icon: "audit" as const, badge: pending?.pending_loans || undefined }]
       : []),
     { href: "/admin/abandoned-carts", label: "Abandoned carts", icon: "recovery" },
     { href: "/admin/analytics", label: "Visitor analytics", icon: "audit" },
@@ -73,13 +74,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             icon: "audit" as const,
           },
         ]
-      : [
-          {
-            href: "/agent/loans",
-            label: "My Loans",
-            icon: "audit" as const,
-          },
-        ]),
+      : isLoanAgent
+        ? [
+            {
+              href: "/agent/loans",
+              label: "My Loans",
+              icon: "audit" as const,
+            },
+          ]
+        : []),
   ];
 
   return (

@@ -89,12 +89,14 @@ interface LoanApplicationRow {
 }
 
 export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
-  const [state, formAction] = useActionState(
+  const [state, formAction, isPending] = useActionState(
     submitLoanAssessmentAction,
     {} as { error?: string; message?: string },
   );
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
-  const [approvedAmountInput, setApprovedAmountInput] = useState("");
+  const [approvedAmountInput, setApprovedAmountInput] = useState(
+    String(app.loan_amount_figures),
+  );
   const [approvedAmountPreview, setApprovedAmountPreview] = useState<{
     monthlyInterest: number;
     totalInterest: number;
@@ -897,7 +899,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 type="radio"
                 value="approve"
                 className="size-4 text-brand-600"
-                defaultChecked={decision === "approve"}
+                checked={decision === "approve"}
                 onChange={() => setDecision("approve")}
               />
               <div>
@@ -915,7 +917,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 type="radio"
                 value="reject"
                 className="size-4 text-red-600"
-                defaultChecked={decision === "reject"}
+                checked={decision === "reject"}
                 onChange={() => setDecision("reject")}
               />
               <div>
@@ -939,16 +941,17 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 <input
                   name="approved_amount"
                   type="number"
-                  min="0"
+                  min="1"
+                  max={app.loan_amount_figures}
                   step="0.01"
+                  required
                   className="input"
                   placeholder={new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: "NGN",
                   }).format(app.loan_amount_figures)}
-                  defaultValue={String(app.loan_amount_figures)}
                   onChange={(e) => setApprovedAmountInput(e.target.value)}
-                  value={approvedAmountInput || String(app.loan_amount_figures)}
+                  value={approvedAmountInput}
                 />
                 <p className="text-xs text-ink-500 mt-1">
                   Cannot exceed applied amount of{" "}
@@ -1058,7 +1061,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
               name="confirm"
               value="1"
             >
-              Submit assessment
+              {isPending ? "Recording assessment…" : "Submit assessment"}
             </ConfirmSubmit>
           </div>
         </div>

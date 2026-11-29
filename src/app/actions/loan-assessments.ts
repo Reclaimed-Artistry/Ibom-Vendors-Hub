@@ -111,6 +111,15 @@ export async function submitLoanAssessmentAction(
   const physicalVisitDate =
     String(form.get("physical_visit_date") ?? "").trim() || null;
 
+  const proofOfResidence = form.get("proof_of_residence") === "on";
+  const proofOfBusinessOwnership = form.get("proof_of_business_ownership") === "on";
+  const collateral = form.get("collateral") === "on";
+  const applicantIdentity = form.get("applicant_identity") === "on";
+  const suretyContacts = form.get("surety_contacts") === "on";
+  const businessPremisesVisited = form.get("business_premises_visited") === "on";
+  const collateralType = String(form.get("collateral_type") ?? "").trim() || null;
+  const collateralValue = String(form.get("collateral_value") ?? "").trim() || null;
+
   if (!applicationId) {
     return { error: "Missing loan application." };
   }
@@ -124,14 +133,28 @@ export async function submitLoanAssessmentAction(
     loan_amount_figures: number;
     loan_type: string;
     duration_months: number;
+    assessment_status: string;
+    agent_assigned: string | null;
   }>(
-    `select id, loan_amount_figures, loan_type, duration_months
+    `select id, loan_amount_figures, loan_type, duration_months,
+            assessment_status, agent_assigned
        from loan_applications
       where id = $1`,
     [applicationId],
   );
   if (!existing) {
     return { error: "Loan application not found." };
+  }
+  if (
+    user.role !== "super_admin" &&
+    isLoanAgent &&
+    existing.agent_assigned &&
+    existing.agent_assigned.trim().toLowerCase() !== user.email.trim().toLowerCase()
+  ) {
+    return { error: "This application is assigned to another loan officer." };
+  }
+  if (existing.assessment_status === "completed") {
+    return { error: "This loan application has already been assessed." };
   }
 
   let approvedAmount: number | null = null;
@@ -159,7 +182,7 @@ export async function submitLoanAssessmentAction(
     // Recalculate based on approved amount at 10% per month
     approvedMonthlyInterest = Math.round((approvedAmount * (MONTHLY_INTEREST_RATE / 100)) * 100) / 100;
     approvedTotalInterest = Math.round((approvedMonthlyInterest * existing.duration_months) * 100) / 100;
-    approvedTotalRepayable = Math.round(((approvedAmount + approvedTotalInterest) * 100)) / 100;
+    approvedTotalRepayable = Math.round((approvedAmount + approvedTotalInterest) * 100) / 100;
 
     // Build repayment schedule based on loan type
     const plan = buildRepaymentSchedule(
@@ -176,9 +199,12 @@ export async function submitLoanAssessmentAction(
     approvedMonthlyPayment = plan.schedule[0]?.amount ?? null;
   }
 
+  const nextStatus = decision === "approve" ? "approved" : "rejected";
+
   const updated = await systemDb.maybeOne<{ id: string }>(
     `update loan_applications
       set assessment_status = 'completed',
+          status = $14,
           agent_decision = $1,
           agent_decision_notes = $2,
           physical_visit_date = $3,
@@ -192,8 +218,17 @@ export async function submitLoanAssessmentAction(
           repayment_plan_type = $10,
           repayment_schedule = $11,
           agent_approved_at = $12,
+          proof_of_residence_verified = $15,
+          proof_of_business_ownership_verified = $16,
+          collateral_verified = $17,
+          collateral_type = $18,
+          collateral_value = $19,
+          applicant_identity_verified = $20,
+          surety_contacts_verified = $21,
+          business_premises_visited = $22,
           updated_at = now()
       where id = $13
+        and assessment_status = 'pending'
       returning id`,
     [
       decision,
@@ -209,77 +244,108 @@ export async function submitLoanAssessmentAction(
       repaymentSchedule,
       decision === "approve" ? new Date().toISOString() : null,
       applicationId,
+      nextStatus,
+      proofOfResidence,
+      proofOfBusinessOwnership,
+      collateral,
+      collateralType,
+      collateralValue,
+      applicantIdentity,
+      suretyContacts,
+      businessPremisesVisited,
     ],
   );
 
   if (!updated) {
-    return { error: "Loan application not found." };
+    return { error: "Loan application could not be updated or has already been assessed." };
   }
 
+  revalidatePath("/admin");
+  revalidatePath("/admin/loans");
   revalidatePath(`/admin/loan-assessments/${applicationId}`);
   revalidatePath("/admin/loan-assessments");
   revalidatePath("/agent/loans");
+  revalidatePath("/agent/loan-assessments");
+  revalidatePath(`/agent/loan-assessments/${applicationId}`);
+  revalidatePath("/agent/agents");
+  revalidatePath("/account");
+  revalidatePath("/account/loans");
+  revalidatePath("/account/track-loan");
 
-  // Notify the applicant when the loan is approved — include the approved
-  // amount and a plain-language repayment plan based on their loan type.
-  if (decision === "approve") {
-    const applicant = await systemDb.maybeOne<{
-      email: string | null;
-      full_name: string;
-    }>(
-      `select u.email, l.full_name
-         from loan_applications l
-         left join users u on u.id = l.user_id
-        where l.id = $1`,
-      [applicationId],
-    );
-    if (applicant?.email) {
-      const schedule = (JSON.parse(repaymentSchedule ?? "[]") as Array<{
-        installment: number;
-        due_offset_months: number;
-        amount: number;
-        description: string;
-      }>).slice(0, 5); // show first 5 installments in the email
+  // Notify the applicant of approval or rejection.
+  const applicant = await systemDb.maybeOne<{
+    email: string | null;
+    full_name: string;
+  }>(
+    `select u.email, l.full_name
+       from loan_applications l
+       left join users u on u.id = l.user_id
+      where l.id = $1`,
+    [applicationId],
+  );
 
-      const rows = [
-        ["Application reference", applicationId],
-        ["Loan type", existing.loan_type.replace("_", " ")],
-        ["Duration", `${existing.duration_months} month${existing.duration_months === 1 ? "" : "s"}`],
-        ["Approved amount", formatMoney(approvedAmount ?? 0, "NGN")],
-        ["Monthly interest (10%)", formatMoney(approvedMonthlyInterest ?? 0, "NGN")],
-        ["Total interest", formatMoney(approvedTotalInterest ?? 0, "NGN")],
-        ["Total repayable", formatMoney(approvedTotalRepayable ?? 0, "NGN")],
-        ["Monthly payment", formatMoney(approvedMonthlyPayment ?? 0, "NGN")],
-        ["Repayment plan", (repaymentPlanType ?? "pure_loan").replace("_", " ")],
-        ...schedule.map((item) => [
-          `Month ${item.due_offset_months}`,
-          `${item.description} — ${formatMoney(item.amount, "NGN")}`,
-        ]),
-      ];
+  if (decision === "approve" && applicant?.email) {
+    const schedule = (JSON.parse(repaymentSchedule ?? "[]") as Array<{
+      installment: number;
+      due_offset_months: number;
+      amount: number;
+      description: string;
+    }>).slice(0, 5); // show first 5 installments in the email
 
-      await sendEmail({
-        to: applicant.email,
-        template: "loan_approved",
-        dedupeKey: `loan-approved-${applicationId}`,
-        data: {
-          name: applicant.full_name,
-          email: applicant.email,
-          subject: "Your loan has been approved",
-          message: `Great news — your loan application has been approved.`,
-          applicationReference: applicationId,
-          loanType: existing.loan_type.replace("_", " "),
-          durationMonths: String(existing.duration_months),
-          approvedAmount: formatMoney(approvedAmount ?? 0, "NGN"),
-          monthlyInterest: formatMoney(approvedMonthlyInterest ?? 0, "NGN"),
-          totalInterest: formatMoney(approvedTotalInterest ?? 0, "NGN"),
-          totalRepayable: formatMoney(approvedTotalRepayable ?? 0, "NGN"),
-          monthlyPayment: formatMoney(approvedMonthlyPayment ?? 0, "NGN"),
-          repaymentPlanType: (repaymentPlanType ?? "pure_loan").replace("_", " "),
-          rows,
-          link: url("/account/loans"),
-        },
-      }).catch((err) => console.error("loan approval email failed", err));
-    }
+    const rows = [
+      ["Application reference", applicationId],
+      ["Loan type", existing.loan_type.replace("_", " ")],
+      ["Duration", `${existing.duration_months} month${existing.duration_months === 1 ? "" : "s"}`],
+      ["Approved amount", formatMoney(approvedAmount ?? 0, "NGN")],
+      ["Monthly interest (10%)", formatMoney(approvedMonthlyInterest ?? 0, "NGN")],
+      ["Total interest", formatMoney(approvedTotalInterest ?? 0, "NGN")],
+      ["Total repayable", formatMoney(approvedTotalRepayable ?? 0, "NGN")],
+      ["Monthly payment", formatMoney(approvedMonthlyPayment ?? 0, "NGN")],
+      ["Repayment plan", (repaymentPlanType ?? "pure_loan").replace("_", " ")],
+      ...schedule.map((item) => [
+        `Month ${item.due_offset_months}`,
+        `${item.description} — ${formatMoney(item.amount, "NGN")}`,
+      ]),
+    ];
+
+    await sendEmail({
+      to: applicant.email,
+      template: "loan_approved",
+      dedupeKey: `loan-approved-${applicationId}`,
+      data: {
+        name: applicant.full_name,
+        email: applicant.email,
+        subject: "Your loan has been approved",
+        message: `Great news — your loan application has been approved.`,
+        applicationReference: applicationId,
+        loanType: existing.loan_type.replace("_", " "),
+        durationMonths: String(existing.duration_months),
+        approvedAmount: formatMoney(approvedAmount ?? 0, "NGN"),
+        monthlyInterest: formatMoney(approvedMonthlyInterest ?? 0, "NGN"),
+        totalInterest: formatMoney(approvedTotalInterest ?? 0, "NGN"),
+        totalRepayable: formatMoney(approvedTotalRepayable ?? 0, "NGN"),
+        monthlyPayment: formatMoney(approvedMonthlyPayment ?? 0, "NGN"),
+        repaymentPlanType: (repaymentPlanType ?? "pure_loan").replace("_", " "),
+        rows,
+        link: url("/account/loans"),
+      },
+    }).catch((err) => console.error("loan approval email failed", err));
+  } else if (decision === "reject" && applicant?.email) {
+    await sendEmail({
+      to: applicant.email,
+      template: "loan_rejected",
+      dedupeKey: `loan-rejected-${applicationId}`,
+      data: {
+        name: applicant.full_name,
+        email: applicant.email,
+        subject: "Loan application update — Ibom Vendors Hub",
+        message: `Thank you for applying for a loan of ${formatMoney(existing.loan_amount_figures, "NGN")}. After assessment, we are unable to approve the request at this time.`,
+        applicationReference: applicationId,
+        loanAmount: formatMoney(existing.loan_amount_figures, "NGN"),
+        reason: assessmentNotes || "Assessment criteria were not met.",
+        link: url("/loan"),
+      },
+    }).catch((err) => console.error("loan rejection email failed", err));
   }
 
   return {
