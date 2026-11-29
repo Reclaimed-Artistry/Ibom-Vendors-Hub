@@ -34,7 +34,9 @@
 }
 
 @layer base {
+  :root,
   html {
+    color-scheme: light only;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
     width: 100%;
