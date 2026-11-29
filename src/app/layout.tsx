@@ -63,6 +63,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <CartProvider>{children}</CartProvider>
           <SiteMotion />
           <VisitBeacon />
+          <script
+            async
+            src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8913201913917754"
+            crossOrigin="anonymous"
+          />
         </ThemeProvider>
       </body>
     </html>
