@@ -5,7 +5,7 @@ import { CartDrawer } from "@/components/cart";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
+    <div className="flex min-h-screen w-full max-w-full flex-col">
       <SiteHeader />
       <CustomerAnnouncements />
       <main className="min-w-0 flex-1">{children}</main>

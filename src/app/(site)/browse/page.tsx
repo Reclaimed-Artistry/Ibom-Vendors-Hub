@@ -113,30 +113,32 @@ export default async function BrowsePage({
         return (
           <div className="mt-6 rounded-2xl border border-brand-200 bg-brand-50/70 p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand-700" />
-                <div className="min-w-0 flex-1 space-y-2.5">
-                  <div className="min-w-0 break-words">
-                    <h2 className="text-sm font-bold text-ink-900 break-words">{artisanProfile.requirementsTitle}</h2>
-                    <p className="mt-0.5 text-xs text-ink-600 break-words">
-                      Every artisan in this category collects these service &amp; site readiness details during booking:
-                    </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-3">
+                  <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand-700" />
+                  <div className="min-w-0 break-words space-y-2.5">
+                    <div>
+                      <h2 className="text-sm font-bold text-ink-900 break-words">{artisanProfile.requirementsTitle}</h2>
+                      <p className="mt-0.5 text-xs text-ink-600 break-words">
+                        Every artisan in this category collects these service &amp; site readiness details during booking:
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {artisanProfile.tradesCovered.map((trade) => (
+                        <span key={trade} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-brand-900 ring-1 ring-brand-200 break-words">
+                          {trade}
+                        </span>
+                      ))}
+                    </div>
+                    <ul className="grid gap-1.5 text-xs leading-5 text-ink-800 sm:grid-cols-2">
+                      {artisanProfile.requirements.map((req, idx) => (
+                        <li key={idx} className="flex items-start gap-2 min-w-0">
+                          <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-brand-700" />
+                          <span className="break-words">{req}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {artisanProfile.tradesCovered.map((trade) => (
-                      <span key={trade} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-brand-900 ring-1 ring-brand-200">
-                        {trade}
-                      </span>
-                    ))}
-                  </div>
-                  <ul className="grid gap-1.5 text-xs leading-5 text-ink-800 sm:grid-cols-2">
-                    {artisanProfile.requirements.map((req, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-brand-700" />
-                        <span>{req}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               </div>
               <Link href="/register" className="btn-secondary btn-sm shrink-0">
