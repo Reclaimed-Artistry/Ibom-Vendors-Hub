@@ -39,15 +39,13 @@
     scroll-behavior: smooth;
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
   }
   body {
     @apply bg-ink-50 text-ink-800 antialiased;
     font-family: var(--font-sans);
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   main, section, header, footer {
     max-width: 100%;

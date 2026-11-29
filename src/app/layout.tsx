@@ -57,8 +57,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="w-full max-w-full overflow-x-hidden" data-theme="light">
-      <body className="w-full max-w-full">
+    <html lang="en" className="w-full max-w-full" data-theme="light">
+      <body className="w-full max-w-full overflow-x-hidden">
         <ThemeProvider>
           <CartProvider>{children}</CartProvider>
           <SiteMotion />
