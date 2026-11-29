@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import "./globals-dark.css";
 import "./motion.css";
 import { CartProvider } from "@/components/cart";
 import { SiteMotion } from "@/components/site-motion";
-import { ThemeProvider } from "@/components/theme-provider";
 import { BRAND_ICONS } from "@/lib/brand-assets";
 import { PUBLIC_ROBOTS, SITE_DESCRIPTION, siteUrl, siteVerification } from "@/lib/seo";
 
@@ -44,6 +42,7 @@ export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
   themeColor: "#065f46",
+  colorScheme: "only light",
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
@@ -53,12 +52,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="w-full max-w-full overflow-x-clip" data-theme="system">
+    <html lang="en" className="w-full max-w-full overflow-x-clip">
       <body className="w-full max-w-full overflow-x-clip">
-        <ThemeProvider storageKey="ivh-theme">
-          <CartProvider>{children}</CartProvider>
-          <SiteMotion />
-        </ThemeProvider>
+        <CartProvider>{children}</CartProvider>
+        <SiteMotion />
       </body>
     </html>
   );
