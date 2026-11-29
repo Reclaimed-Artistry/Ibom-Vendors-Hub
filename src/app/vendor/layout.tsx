@@ -153,8 +153,8 @@ export default async function VendorLayout({ children }: { children: React.React
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="relative mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-sm">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+          <header className="relative mb-4 flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:min-w-[14rem] sm:flex-1">
               <MobileNav items={nav} title="Menu" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
@@ -195,7 +195,7 @@ export default async function VendorLayout({ children }: { children: React.React
           <div className="space-y-4">
             {isSubscriptionExpired ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950">
-                <p className="flex items-start gap-2.5">
+                <p className="flex min-w-0 items-start gap-2.5">
                   <ShieldAlert className="mt-0.5 size-4 shrink-0 text-red-600" />
                   <span>
                     <strong className="font-semibold">Account suspended — subscription expired</strong>
@@ -208,7 +208,7 @@ export default async function VendorLayout({ children }: { children: React.React
             ) : null}
             {!isSubscriptionExpired && store.status === "pending" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
-                <p className="flex items-start gap-2.5">
+                <p className="flex min-w-0 items-start gap-2.5">
                   <Clock className="mt-0.5 size-4 shrink-0 text-amber-700" />
                   <span>
                     <strong className="font-semibold">Storefront under 48-hour verification review.</strong>{" "}
@@ -221,7 +221,7 @@ export default async function VendorLayout({ children }: { children: React.React
             ) : null}
             {store.status === "rejected" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950">
-                <p className="flex items-start gap-2.5">
+                <p className="flex min-w-0 items-start gap-2.5">
                   <ShieldAlert className="mt-0.5 size-4 shrink-0 text-red-600" />
                   <span>
                     <strong className="font-semibold">Storefront application declined</strong>
@@ -244,23 +244,23 @@ export default async function VendorLayout({ children }: { children: React.React
             ) : null}
             {!user.emailVerified ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white px-4 py-3 text-sm text-ink-700">
-                <p className="flex items-start gap-2">
+                <p className="flex min-w-0 items-start gap-2">
                   <MailWarning className="mt-0.5 size-4 shrink-0 text-amber-600" />
                   <span>Verify your email address to receive order alerts and important store updates.</span>
                 </p>
-                <Link href={`/verify-email?email=${encodeURIComponent(user.email)}`} className="btn btn-secondary btn-sm">Verify email</Link>
+                <Link href={`/verify-email?email=${encodeURIComponent(user.email)}`} className="btn btn-secondary btn-sm shrink-0">Verify email</Link>
               </div>
             ) : null}
             {expiringSoon ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
-                <p>
+                <p className="min-w-0">
                   Your <strong>{displayPlanName}</strong> expires in{" "}
                   <strong>
                     {remaining} day{remaining === 1 ? "" : "s"}
                   </strong>
                   . Renew early to avoid automatic account suspension.
                 </p>
-                <Link href="/vendor/subscription" className="btn btn-primary btn-sm">Renew now</Link>
+                <Link href="/vendor/subscription" className="btn btn-primary btn-sm shrink-0">Renew now</Link>
               </div>
             ) : null}
           </div>

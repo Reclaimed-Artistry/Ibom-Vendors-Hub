@@ -207,8 +207,8 @@ export default async function VendorOverviewPage({
               <ul className="space-y-2.5">
                 {lowStock.map((product) => (
                   <li key={product.id} className="flex items-center justify-between gap-3 text-sm">
-                    <Link href={`/vendor/products/${product.id}`} className="truncate hover:text-brand-700">{product.name}</Link>
-                    <span className={`badge ${product.stock_quantity === 0 ? "badge-danger" : "badge-warning"}`}>{product.stock_quantity} left</span>
+                    <Link href={`/vendor/products/${product.id}`} className="min-w-0 flex-1 truncate hover:text-brand-700">{product.name}</Link>
+                    <span className={`badge shrink-0 whitespace-nowrap ${product.stock_quantity === 0 ? "badge-danger" : "badge-warning"}`}>{product.stock_quantity} left</span>
                   </li>
                 ))}
               </ul>

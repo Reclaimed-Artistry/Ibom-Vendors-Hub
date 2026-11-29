@@ -229,11 +229,11 @@ export function CheckoutForm({
                 value="delivery"
                 checked={fulfilment === "delivery"}
                 onChange={() => setFulfilment("delivery")}
-                className="mt-1"
+                className="mt-1 shrink-0"
               />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 font-semibold text-ink-900">
-                  <Truck className="size-4 text-brand-700" /> Use a dispatch
+                  <Truck className="size-4 shrink-0 text-brand-700" /> Use a dispatch
                 </p>
                 <p className="mt-0.5 text-xs text-ink-500">
                   Delivered by dispatch rider to your specified location ({deliveryTotal ? formatMoney(deliveryTotal) : "Free"}).
@@ -254,11 +254,11 @@ export function CheckoutForm({
                 value="pickup"
                 checked={fulfilment === "pickup"}
                 onChange={() => setFulfilment("pickup")}
-                className="mt-1"
+                className="mt-1 shrink-0"
               />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 font-semibold text-ink-900">
-                  <Store className="size-4 text-brand-700" /> Pick up from vendor&apos;s location
+                  <Store className="size-4 shrink-0 text-brand-700" /> Pick up from vendor&apos;s location
                 </p>
                 <p className="mt-0.5 text-xs text-ink-500">
                   Collect directly from the vendor&apos;s Akwa Ibom shop (Free · ₦0 dispatch fee).
@@ -425,11 +425,11 @@ export function CheckoutForm({
               const unit = item.price + item.addons.reduce((s, a) => s + a.price, 0);
               return (
                 <li key={i} className="flex justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink-800">{item.quantity} × {item.name}</p>
                     <p className="text-xs text-ink-400">{item.storeName}</p>
                   </div>
-                  <span className="font-semibold">{formatMoney(unit * item.quantity)}</span>
+                  <span className="shrink-0 whitespace-nowrap font-semibold">{formatMoney(unit * item.quantity)}</span>
                 </li>
               );
             })}
@@ -441,7 +441,7 @@ export function CheckoutForm({
               <dd>{fulfilment === "delivery" ? formatMoney(deliveryTotal) : "Free"}</dd>
             </div>
           </dl>
-          {fulfilment === "delivery" ? <div className="space-y-2 rounded-xl bg-ink-50 p-3 text-xs text-ink-600"><p className="font-semibold">Delivery rates follow your selected LGA and state.</p>{[...stores.values()].map((store) => <div key={store.slug} className="flex justify-between gap-3"><span>{store.name} · {isWithinVendorLga(storeInfos[store.slug]?.city, deliveryCity, deliveryState) ? "Within" : "Outside"} {storeInfos[store.slug]?.city || "vendor’s LGA"}</span><span>{ratesReady ? formatMoney(store.fee) : "Loading…"}</span></div>)}</div> : null}
+          {fulfilment === "delivery" ? <div className="space-y-2 rounded-xl bg-ink-50 p-3 text-xs text-ink-600"><p className="font-semibold">Delivery rates follow your selected LGA and state.</p>{[...stores.values()].map((store) => <div key={store.slug} className="flex justify-between gap-3"><span className="min-w-0 flex-1">{store.name} · {isWithinVendorLga(storeInfos[store.slug]?.city, deliveryCity, deliveryState) ? "Within" : "Outside"} {storeInfos[store.slug]?.city || "vendor’s LGA"}</span><span className="shrink-0 whitespace-nowrap">{ratesReady ? formatMoney(store.fee) : "Loading…"}</span></div>)}</div> : null}
           {!ratesReady ? <p className="text-xs text-amber-800">Loading current vendor delivery rates. If this persists, refresh checkout.</p> : null}
           <div className="flex justify-between border-t border-ink-100 pt-3 text-base font-bold">
             <span>Total to pay</span>
@@ -450,17 +450,17 @@ export function CheckoutForm({
 
           <fieldset className="space-y-3 rounded-xl border border-ink-200 p-3">
             <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-600">Payment method</legend>
-            <label className="flex cursor-pointer gap-3 rounded-xl bg-brand-50 p-3">
-              <input type="radio" name="paymentMethod" value="bank_transfer" checked={paymentMethod === "bank_transfer"} onChange={() => setPaymentMethod("bank_transfer")} />
-              <span><strong className="block text-sm text-ink-900">Bank transfer to vendor</strong><span className="text-xs text-ink-600">View bank details, transfer within 20 minutes, upload your receipt and await vendor approval.</span></span>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-brand-50 p-3">
+              <input type="radio" name="paymentMethod" value="bank_transfer" checked={paymentMethod === "bank_transfer"} onChange={() => setPaymentMethod("bank_transfer")} className="mt-1 shrink-0" />
+              <span className="min-w-0 flex-1"><strong className="block text-sm text-ink-900">Bank transfer to vendor</strong><span className="text-xs text-ink-600">View bank details, transfer within 20 minutes, upload your receipt and await vendor approval.</span></span>
             </label>
-            <label className="flex cursor-pointer gap-3 rounded-xl bg-brand-50 p-3">
-              <input type="radio" name="paymentMethod" value="pay_on_delivery" checked={paymentMethod === "pay_on_delivery"} onChange={() => setPaymentMethod("pay_on_delivery")} />
-              <span><strong className="block text-sm text-ink-900">Pay on delivery</strong><span className="text-xs text-ink-600">Pay cash to the dispatch rider or at the vendor shop when you receive your order. No online payment required.</span></span>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-brand-50 p-3">
+              <input type="radio" name="paymentMethod" value="pay_on_delivery" checked={paymentMethod === "pay_on_delivery"} onChange={() => setPaymentMethod("pay_on_delivery")} className="mt-1 shrink-0" />
+              <span className="min-w-0 flex-1"><strong className="block text-sm text-ink-900">Pay on delivery</strong><span className="text-xs text-ink-600">Pay cash to the dispatch rider or at the vendor shop when you receive your order. No online payment required.</span></span>
             </label>
-            {walletBalance > 0 ? <label className="flex gap-3 rounded-xl border p-3">
-              <input type="radio" name="paymentMethod" value="wallet" checked={paymentMethod === "wallet"} onChange={() => setPaymentMethod("wallet")} disabled={!walletCovers} />
-              <span className="text-sm">Wallet · {formatMoney(walletBalance)}{!walletCovers ? " (insufficient balance)" : ""}</span>
+            {walletBalance > 0 ? <label className="flex items-start gap-3 rounded-xl border p-3">
+              <input type="radio" name="paymentMethod" value="wallet" checked={paymentMethod === "wallet"} onChange={() => setPaymentMethod("wallet")} disabled={!walletCovers} className="mt-1 shrink-0" />
+              <span className="min-w-0 flex-1 text-sm">Wallet · {formatMoney(walletBalance)}{!walletCovers ? " (insufficient balance)" : ""}</span>
             </label> : null}
           </fieldset>
 

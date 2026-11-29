@@ -71,9 +71,9 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
         </div>
         <div className="container-page relative -mt-16 pb-6">
           <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-white p-4 shadow-lg">
-            <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
-              <StoreImage kind="logo" src={store.logo_url} alt={store.name} className="size-20 rounded-2xl border-4 border-white bg-white object-cover shadow-lg sm:size-24" />
-              <div className="min-w-0 flex-1 pb-1">
+            <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:w-auto sm:min-w-[18rem] sm:flex-1 sm:flex-row sm:items-end sm:gap-4">
+              <StoreImage kind="logo" src={store.logo_url} alt={store.name} className="size-20 shrink-0 rounded-2xl border-4 border-white bg-white object-cover shadow-lg sm:size-24" />
+              <div className="w-full min-w-0 pb-1 sm:w-auto sm:flex-1">
                 <h1 className="text-balance break-words hyphens-auto font-display text-xl leading-snug text-ink-900 sm:text-3xl">{store.name}</h1>
                 <p className="text-sm text-ink-500">{store.tagline}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
@@ -170,7 +170,7 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
                   <div className="p-4">
                     <p className="line-clamp-1 text-sm font-semibold text-ink-900">{product.name}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-ink-500">{truncate(product.short_description ?? product.description, 80)}</p>
-                    <div className="mt-2 flex items-center justify-between">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-bold text-ink-900">
                         {product.pricing_type === "quotation" ? "Request quote" : `${product.pricing_type === "from" ? "From " : ""}${money(product.price)}`}
                       </span>
@@ -242,10 +242,10 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
           <Card className="card-pad">
             <h2 className="text-sm font-semibold text-ink-900">Store details</h2>
             <ul className="mt-3 space-y-2.5 text-sm text-ink-600">
-              {store.phone ? <li className="flex items-center gap-2"><Phone className="size-4 text-ink-400" /> <a className="hover:text-brand-800" href={`tel:${normalisePhone(store.phone)}`}>{store.phone}</a></li> : null}
-              {store.email ? <li className="flex items-center gap-2 break-all"><Mail className="size-4 text-ink-400" /> {store.email}</li> : null}
-              <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 text-ink-400" /> {store.address ? `${store.address}, ` : ""}{store.city}, {store.state}</li>
-              {features.operatingHours ? <li className="flex items-start gap-2"><CalendarClock className="mt-0.5 size-4 text-ink-400" /> {openState.label}</li> : null}
+              {store.phone ? <li className="flex items-center gap-2"><Phone className="size-4 shrink-0 text-ink-400" /> <a className="min-w-0 break-all hover:text-brand-800" href={`tel:${normalisePhone(store.phone)}`}>{store.phone}</a></li> : null}
+              {store.email ? <li className="flex items-center gap-2 break-all"><Mail className="size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{store.email}</span></li> : null}
+              <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{store.address ? `${store.address}, ` : ""}{store.city}, {store.state}</span></li>
+              {features.operatingHours ? <li className="flex items-start gap-2"><CalendarClock className="mt-0.5 size-4 shrink-0 text-ink-400" /> <span className="min-w-0">{openState.label}</span></li> : null}
               {store.minimum_order > 0 ? <li className="text-xs text-ink-500">Minimum order: {money(store.minimum_order)}</li> : null}
             </ul>
             <div className="mt-4 grid gap-2">

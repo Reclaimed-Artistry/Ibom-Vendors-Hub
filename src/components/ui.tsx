@@ -45,7 +45,7 @@ export function Card({ className, children, ...props }: ComponentProps<"div">) {
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-5 py-4 sm:px-6">
-      <div>
+      <div className="min-w-0 max-w-full">
         <h2 className="text-base font-semibold text-ink-900">{title}</h2>
         {description ? <p className="mt-0.5 text-sm text-ink-500">{description}</p> : null}
       </div>
@@ -185,9 +185,9 @@ export function StatCard({
 }) {
   const inner = (
     <div className="flex items-start justify-between gap-3">
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="stat-label">{label}</p>
-        <p className="stat-value mt-1.5">{value}</p>
+        <p className="stat-value mt-1.5 break-words">{value}</p>
         {hint ? <p className="mt-1 text-xs text-ink-400">{hint}</p> : null}
       </div>
       {icon ? (
@@ -257,7 +257,7 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+      <div className="min-w-0 max-w-full">
         {breadcrumb ? <div className="mb-1.5 text-xs text-ink-400">{breadcrumb}</div> : null}
         <h1 className="text-xl font-bold tracking-tight text-ink-900 sm:text-2xl">{title}</h1>
         {description ? <p className="mt-1 max-w-2xl text-sm text-ink-500">{description}</p> : null}

@@ -42,11 +42,11 @@ export default async function StorefrontLayout({
       <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur">
         <div className="container-page flex h-16 items-center justify-between gap-3">
           <Link href={base || "/"} className="flex min-w-0 items-center gap-2.5">
-            <StoreImage kind="logo" src={store.logo_url} alt="" className="size-10 rounded-xl border border-ink-100 object-cover" />
+            <StoreImage kind="logo" src={store.logo_url} alt="" className="size-10 shrink-0 rounded-xl border border-ink-100 object-cover" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-ink-900 sm:text-base">{store.name}</span>
               <span className="flex items-center gap-1 text-[11px] text-ink-400">
-                <MapPin className="size-3" /> {store.city ?? store.state ?? store.country}
+                <MapPin className="size-3 shrink-0" /> <span className="truncate">{store.city ?? store.state ?? store.country}</span>
               </span>
             </span>
           </Link>
@@ -60,7 +60,7 @@ export default async function StorefrontLayout({
             ) : null}
             <Link href="/browse" className="rounded-lg px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100">Marketplace</Link>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {features.cart ? <CartButton /> : null}
           </div>
         </div>

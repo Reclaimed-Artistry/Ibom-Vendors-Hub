@@ -334,15 +334,15 @@ export function VendorKycForm({ kyc }: { kyc: VendorKycValues }) {
       </Field>
 
       {kyc.proofOfResidenceUrl ? (
-        <div className="flex items-center justify-between rounded-xl border border-ink-100 bg-ink-50/70 px-3.5 py-2 text-xs text-ink-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 bg-ink-50/70 px-3.5 py-2 text-xs text-ink-700">
           <span className="flex items-center gap-1.5 font-medium">
-            <FileCheck2 className="size-4 text-brand-700" /> Proof of residence document on file
+            <FileCheck2 className="size-4 shrink-0 text-brand-700" /> Proof of residence document on file
           </span>
           <a
             href={kyc.proofOfResidenceUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-brand-800 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-brand-800 hover:underline"
           >
             View document <ExternalLink className="size-3.5" />
           </a>
@@ -363,9 +363,9 @@ export function VendorKycForm({ kyc }: { kyc: VendorKycValues }) {
               value="yes"
               checked={cacRegistered === "yes"}
               onChange={() => setCacRegistered("yes")}
-              className="mt-0.5"
+              className="mt-0.5 shrink-0"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink-900">Yes, registered with CAC</p>
               <p className="text-xs text-ink-500">Provide your RC, BN, or IT number</p>
             </div>
@@ -381,9 +381,9 @@ export function VendorKycForm({ kyc }: { kyc: VendorKycValues }) {
               value="no"
               checked={cacRegistered === "no"}
               onChange={() => setCacRegistered("no")}
-              className="mt-0.5"
+              className="mt-0.5 shrink-0"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink-900">No, not registered yet</p>
               <p className="text-xs text-ink-500">Continue operating with NIN &amp; Proof of Residence</p>
             </div>

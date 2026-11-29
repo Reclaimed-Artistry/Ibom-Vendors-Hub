@@ -82,7 +82,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
                 <MobileNav items={nav} title="My account" />
                 <span className="truncate text-sm font-semibold text-ink-900">{user.fullName}</span>
               </div>
-              <Link href="/account/notifications" className="btn btn-ghost btn-sm relative" aria-label="Notifications">
+              <Link href="/account/notifications" className="btn btn-ghost btn-sm relative shrink-0" aria-label="Notifications">
                 <Bell className="size-4" />
                 {unread?.count ? (
                   <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white">

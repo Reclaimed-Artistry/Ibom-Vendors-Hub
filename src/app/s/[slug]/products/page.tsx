@@ -139,7 +139,7 @@ export default async function StoreProductsPage({
               <div className="p-4">
                 <p className="line-clamp-1 text-sm font-semibold text-ink-900">{product.name}</p>
                 <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-500">{truncate(product.short_description ?? product.description, 90)}</p>
-                <div className="mt-2 flex items-center justify-between">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-bold text-ink-900">
                     {product.pricing_type === "quotation" ? "Request quote" : `${product.pricing_type === "from" ? "From " : ""}${formatMoney(product.price, product.currency, settings.currency_symbol)}`}
                   </span>

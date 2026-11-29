@@ -96,10 +96,10 @@ export default async function VendorQuotationsPage({
                 <div className="space-y-3 text-sm">
                   <p className="whitespace-pre-line text-ink-700">{quotation.description}</p>
                   <dl className="grid gap-1.5 text-sm">
-                    <div className="flex justify-between gap-4"><dt className="text-ink-500">Email</dt><dd className="break-all text-right text-ink-800">{quotation.customer_email}</dd></div>
-                    {quotation.customer_phone ? <div className="flex justify-between gap-4"><dt className="text-ink-500">Phone</dt><dd className="text-ink-800">{quotation.customer_phone}</dd></div> : null}
-                    {quotation.budget ? <div className="flex justify-between gap-4"><dt className="text-ink-500">Customer budget</dt><dd className="font-semibold text-ink-900">{formatMoney(Number(quotation.budget))}</dd></div> : null}
-                    {quotation.product_name ? <div className="flex justify-between gap-4"><dt className="text-ink-500">Product</dt><dd className="text-ink-800">{quotation.product_name}</dd></div> : null}
+                    <div className="flex justify-between gap-4"><dt className="shrink-0 text-ink-500">Email</dt><dd className="min-w-0 break-all text-right text-ink-800">{quotation.customer_email}</dd></div>
+                    {quotation.customer_phone ? <div className="flex justify-between gap-4"><dt className="shrink-0 text-ink-500">Phone</dt><dd className="min-w-0 break-words text-right text-ink-800">{quotation.customer_phone}</dd></div> : null}
+                    {quotation.budget ? <div className="flex justify-between gap-4"><dt className="shrink-0 text-ink-500">Customer budget</dt><dd className="shrink-0 whitespace-nowrap font-semibold text-ink-900">{formatMoney(Number(quotation.budget))}</dd></div> : null}
+                    {quotation.product_name ? <div className="flex justify-between gap-4"><dt className="shrink-0 text-ink-500">Product</dt><dd className="min-w-0 break-words text-right text-ink-800">{quotation.product_name}</dd></div> : null}
                   </dl>
                   {quotation.measurements && Object.keys(quotation.measurements).length > 0 ? (
                     <div className="rounded-lg bg-ink-50 p-3">

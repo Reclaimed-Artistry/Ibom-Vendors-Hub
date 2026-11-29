@@ -75,15 +75,15 @@ export default async function StoresPage({
                   <StoreImage kind="logo" src={store.logo_url} alt="" className="size-11 shrink-0 rounded-xl border border-ink-100 bg-white object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
-                    <p className="flex min-w-0 items-center gap-1 truncate text-xs text-ink-400"><MapPin className="size-3" /> {store.city}, {store.state}</p>
+                    <p className="flex min-w-0 items-center gap-1 text-xs text-ink-400"><MapPin className="size-3 shrink-0" /> <span className="truncate">{store.city}, {store.state}</span></p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-gold-600"><Star className="size-3 fill-current" /> {store.rating_avg || "New"}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-600"><Star className="size-3 fill-current" /> {store.rating_avg || "New"}</span>
                 </div>
                 <p className="mt-3 h-12 shrink-0 line-clamp-2 text-sm leading-6 text-ink-500">{store.tagline ?? truncate(store.description, 100)}</p>
                 <div className="mt-auto flex min-w-0 items-center gap-2 pt-3 text-[11px] [&>span:first-child]:max-w-[55%] [&>span:first-child]:truncate">
                   <Badge tone="neutral"><span title={store.category_name ?? undefined}>{store.category_name}</span></Badge>
-                  <span className="text-ink-400">{store.product_count} listings</span>
-                  <span className="ml-auto font-semibold text-brand-800">Visit →</span>
+                  <span className="shrink-0 text-ink-400">{store.product_count} listings</span>
+                  <span className="ml-auto shrink-0 font-semibold text-brand-800">Visit →</span>
                 </div>
               </div>
             </Link>

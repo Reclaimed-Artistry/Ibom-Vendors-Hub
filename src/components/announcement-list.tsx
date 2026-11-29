@@ -45,8 +45,8 @@ export function AnnouncementList({
         const status = when(item);
         return (
           <li key={item.id} className="rounded-xl border border-ink-200 bg-white p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+              <div className="w-full min-w-0 space-y-2 sm:w-auto sm:flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
                   <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold", style.bar)}>
                     <Icon className="size-3" aria-hidden /> {style.label}
@@ -73,7 +73,7 @@ export function AnnouncementList({
                   </p>
                 ) : null}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <form action={toggleAnnouncementAction}>
                   <input type="hidden" name="id" value={item.id} />
                   <input type="hidden" name="active" value={item.is_active ? "false" : "true"} />

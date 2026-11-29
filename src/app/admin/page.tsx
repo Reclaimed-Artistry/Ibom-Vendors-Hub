@@ -120,11 +120,11 @@ export default async function AdminOverviewPage() {
               <ul className="space-y-2.5">
                 {payments.map((payment) => (
                   <li key={payment.reference} className="flex items-start justify-between gap-2 text-sm">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-mono text-xs text-ink-800">{payment.reference}</p>
                       <p className="text-xs text-ink-400">{payment.scope} · {formatDate(payment.created_at)}</p>
                     </div>
-                    <Badge tone={payment.status === "success" ? "success" : payment.status === "failed" ? "danger" : "warning"}>{formatMoney(Number(payment.amount))}</Badge>
+                    <Badge className="shrink-0 whitespace-nowrap" tone={payment.status === "success" ? "success" : payment.status === "failed" ? "danger" : "warning"}>{formatMoney(Number(payment.amount))}</Badge>
                   </li>
                 ))}
               </ul>
@@ -139,11 +139,11 @@ export default async function AdminOverviewPage() {
           <ul className="divide-y divide-ink-100">
             {recentVendors.map((store) => (
               <li key={store.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
-                <div className="min-w-0">
-                  <Link href={`/admin/vendors/${store.id}`} className="truncate font-medium text-ink-800 hover:text-brand-700">{store.name}</Link>
-                  <p className="text-xs text-ink-400">{store.owner_email}</p>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/admin/vendors/${store.id}`} className="block truncate font-medium text-ink-800 hover:text-brand-700">{store.name}</Link>
+                  <p className="truncate text-xs text-ink-400">{store.owner_email}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Badge tone={store.status === "active" ? "success" : store.status === "pending" ? "warning" : "danger"}>{store.status}</Badge>
                   <Link href={`/admin/vendors/${store.id}`} className="text-brand-700"><ArrowRight className="size-4" /></Link>
                 </div>

@@ -67,7 +67,7 @@ export default async function VendorSubscriptionPage({
 
       {isSubscriptionExpired ? (
         <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-start gap-3">
+          <div className="flex items-start gap-3">
             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-100 text-red-700">
               <ShieldAlert className="size-5" />
             </div>

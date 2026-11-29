@@ -261,7 +261,7 @@ export default async function HomePage() {
                       <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
                       <p className="truncate text-xs text-ink-400">{store.city}, {store.state}</p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-gold-600">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-600">
                       <Star className="size-3.5 fill-current" /> {store.rating_avg || "New"}
                     </span>
                   </div>

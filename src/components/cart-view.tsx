@@ -41,7 +41,7 @@ export function CartView() {
       <div className="space-y-4">
         {[...grouped.values()].map((group) => (
           <Card key={group.storeSlug} className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-3">
               <Link href={`/s/${group.storeSlug}`} className="text-sm font-semibold text-brand-800 hover:text-brand-900">
                 {group.storeName}
               </Link>
@@ -52,16 +52,24 @@ export function CartView() {
                 const index = items.indexOf(item);
                 const unit = item.price + item.addons.reduce((sum, addon) => sum + addon.price, 0);
                 return (
-                  <li key={`${item.productId}-${item.variantId ?? ""}-${index}`} className="flex gap-4 px-5 py-4">
-                    <ListingMedia autoPlayInView={false} src={item.image ?? "/images/seed/product-jollof.svg"} alt={item.name} className="size-20 rounded-xl border border-ink-100 object-cover" />
+                  <li key={`${item.productId}-${item.variantId ?? ""}-${index}`} className="flex gap-3 px-4 py-4 sm:gap-4 sm:px-5">
+                    <ListingMedia autoPlayInView={false} src={item.image ?? "/images/seed/product-jollof.svg"} alt={item.name} className="size-16 shrink-0 rounded-xl border border-ink-100 object-cover sm:size-20" />
                     <div className="min-w-0 flex-1">
-                      <Link href={`/s/${item.storeSlug}/products/${item.slug}`} className="text-sm font-semibold text-ink-900 hover:text-brand-800">
-                        {item.name}
-                      </Link>
-                      <p className="text-xs text-ink-500">{item.variantName ?? (item.kind === "service" ? "Service" : "Standard")}</p>
-                      {item.addons.length ? <p className="text-xs text-ink-400">+ {item.addons.map((a) => `${a.name} (${formatMoney(a.price)})`).join(", ")}</p> : null}
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                        <div className="min-w-0">
+                          <Link href={`/s/${item.storeSlug}/products/${item.slug}`} className="text-sm font-semibold text-ink-900 hover:text-brand-800">
+                            {item.name}
+                          </Link>
+                          <p className="text-xs text-ink-500">{item.variantName ?? (item.kind === "service" ? "Service" : "Standard")}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold text-ink-900">{formatMoney(unit * item.quantity)}</p>
+                          <p className="text-[11px] text-ink-400">{formatMoney(unit)} each</p>
+                        </div>
+                      </div>
+                      {item.addons.length ? <p className="mt-0.5 text-xs text-ink-400">+ {item.addons.map((a) => `${a.name} (${formatMoney(a.price)})`).join(", ")}</p> : null}
                       {item.notes ? <p className="mt-1 line-clamp-2 text-xs italic text-ink-400">“{item.notes}”</p> : null}
-                      <div className="mt-2 flex items-center gap-3">
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
                         <div className="flex items-center rounded-lg border border-ink-200">
                           <button type="button" className="p-1.5 text-ink-500" onClick={() => setQuantity(index, item.quantity - 1)} aria-label="Decrease">
                             <Minus className="size-3.5" />
@@ -75,10 +83,6 @@ export function CartView() {
                           <Trash2 className="size-3.5" /> Remove
                         </button>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold text-ink-900">{formatMoney(unit * item.quantity)}</p>
-                      <p className="text-[11px] text-ink-400">{formatMoney(unit)} each</p>
                     </div>
                   </li>
                 );
