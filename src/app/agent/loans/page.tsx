@@ -42,6 +42,10 @@ interface LoanRow {
   next_payment_due: string | null;
   repayment_frequency: string;
   duration_months: number;
+  surety1_full_name: string;
+  surety1_phone_1: string | null;
+  surety2_full_name: string;
+  surety2_phone_1: string | null;
   created_at: string;
   agent_assigned: string | null;
 }
@@ -79,7 +83,10 @@ export default async function AgentLoansPage() {
                 l.amount_paid, l.status,
                 l.assessment_status, l.agent_decision, l.agent_name,
                 l.money_sent, l.loan_paid_off, l.next_payment_due,
-                l.repayment_frequency, l.duration_months, l.created_at,
+                l.repayment_frequency, l.duration_months,
+                l.surety1_full_name, l.surety1_phone_1,
+                l.surety2_full_name, l.surety2_phone_1,
+                l.created_at,
                 l.agent_assigned
            from loan_applications l
            left join users u on u.id = l.user_id
@@ -260,6 +267,11 @@ export default async function AgentLoansPage() {
                           </Link>
                           <p className="text-xs text-ink-500">
                             {loan.email ?? "—"}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-ink-500">
+                            Sureties: {loan.surety1_full_name}
+                            {loan.surety1_phone_1 ? ` (${loan.surety1_phone_1})` : ""} · {loan.surety2_full_name}
+                            {loan.surety2_phone_1 ? ` (${loan.surety2_phone_1})` : ""}
                           </p>
                         </td>
                         <td className="px-5 py-3">

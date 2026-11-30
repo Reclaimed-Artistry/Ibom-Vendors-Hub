@@ -8,45 +8,18 @@ import { formatMoney, formatDate } from "@/lib/utils";
 import { Alert, PageHeader } from "@/components/ui";
 import { LoanAssessmentForm } from "./assess-form";
 import { DisbursementActions } from "./disbursement-actions";
+import {
+  LoanApplicantDetailsCard,
+  LoanBankAndTermsCards,
+  LoanSuretiesCards,
+  LoanVerificationSummaryCard,
+  type FullLoanApplicationDetails,
+} from "@/components/loan-sureties-cards";
 
 export const metadata: Metadata = { title: "Assess Loan · Admin" };
 
-interface LoanApplicationRow {
-  id: string;
+interface LoanApplicationRow extends FullLoanApplicationDetails {
   user_id: string;
-  full_name: string;
-  email: string | null;
-  phone_1: string | null;
-  phone_2: string | null;
-  native_of: string;
-  lga: string;
-  state: string;
-  residential_address: string;
-  id_number: string;
-  sex: string;
-  date_of_birth: string | null;
-  vehicle_reg_no: string | null;
-  occupation: string;
-  religion: string;
-  worship_with: string;
-  post_position: string;
-  church_address: string;
-  applicant_passport_url: string | null;
-  loan_amount_figures: number;
-  loan_amount_words: string;
-  interest_rate_monthly: number;
-  loan_type: string;
-  duration_months: number;
-  monthly_interest_amount: number;
-  total_interest: number;
-  total_repayable: number;
-  repayment_frequency: string;
-  date_received: string | null;
-  creditor_name: string;
-  agent_assigned: string | null;
-  agent_name: string | null;
-  status: string;
-  assessment_status: string;
   assessed_by: string | null;
   assessed_by_name: string | null;
   assessed_at: string | null;
@@ -70,51 +43,6 @@ interface LoanApplicationRow {
       }>
     | null;
   agent_approved_at: string | null;
-  created_at: string;
-  // Surety 1
-  surety1_title: string;
-  surety1_full_name: string;
-  surety1_family: string;
-  surety1_native_of: string;
-  surety1_lga: string;
-  surety1_state: string;
-  surety1_address: string;
-  surety1_phone_1: string | null;
-  surety1_phone_2: string | null;
-  surety1_id_number: string;
-  surety1_sex: string;
-  surety1_date_of_birth: string | null;
-  surety1_vehicle_reg_no: string | null;
-  surety1_occupation: string;
-  surety1_religion: string;
-  surety1_worship_with: string;
-  surety1_post_position: string;
-  surety1_church_address: string;
-  surety1_passport_url: string | null;
-  // Surety 2
-  surety2_title: string;
-  surety2_full_name: string;
-  surety2_family: string;
-  surety2_native_of: string;
-  surety2_lga: string;
-  surety2_state: string;
-  surety2_address: string;
-  surety2_phone_1: string | null;
-  surety2_phone_2: string | null;
-  surety2_id_number: string;
-  surety2_sex: string;
-  surety2_date_of_birth: string | null;
-  surety2_vehicle_reg_no: string | null;
-  surety2_occupation: string;
-  surety2_religion: string;
-  surety2_worship_with: string;
-  surety2_post_position: string;
-  surety2_church_address: string;
-  surety2_passport_url: string | null;
-  // Account details
-  account_name: string | null;
-  account_number: string | null;
-  bank_name: string | null;
 }
 
 export default async function LoanAssessmentPage({
@@ -155,7 +83,7 @@ export default async function LoanAssessmentPage({
 
   if (app.assessment_status === "completed") {
     return (
-      <div className="container-page py-10 max-w-3xl mx-auto ivh-animate-in">
+      <div className="container-page py-10 max-w-5xl mx-auto space-y-6 ivh-animate-in">
         <PageHeader
           title="Assessment already completed"
           description="This loan application has already been assessed."
@@ -310,6 +238,12 @@ export default async function LoanAssessmentPage({
           moneySent={app.money_sent}
           loanPaidOff={app.loan_paid_off}
         />
+
+        <LoanVerificationSummaryCard app={app} />
+        <LoanApplicantDetailsCard app={app} />
+        <LoanSuretiesCards app={app} />
+        <LoanBankAndTermsCards app={app} />
+
         <div className="mt-6 flex gap-3">
           <Link href="/admin/loan-assessments" className="btn-secondary">
             Back to assessments

@@ -388,14 +388,51 @@ async function main() {
     const officer1Loans = await http("/agent/loans", { cookie: officer1Cookie });
     assert.equal(officer1Loans.status, 200);
     assert(officer1Loans.text.includes("Loan Test Customer"));
+    assert(officer1Loans.text.includes("First Surety"));
+    assert(officer1Loans.text.includes("08030001111"));
+    assert(officer1Loans.text.includes("Second Surety"));
     assert(!officer1Loans.text.includes("{agentEmail}"), "Must interpolate agentEmail");
     assert(!officer1Loans.text.includes("NaN%"), "Must not show NaN%");
+
+    const officer1Queue = await http("/agent/loan-assessments", { cookie: officer1Cookie });
+    assert.equal(officer1Queue.status, 200);
+    assert(officer1Queue.text.includes("First Surety"));
+    assert(officer1Queue.text.includes("08030002222"));
 
     const officer1AssessmentPage = await http(`/agent/loan-assessments/${createdLoanId}`, {
       cookie: officer1Cookie,
     });
     assert.equal(officer1AssessmentPage.status, 200);
     assert(officer1AssessmentPage.text.includes("Physical assessment"));
+
+    const expectedSuretySnippets = [
+      "First Surety (Guarantor)",
+      "Second Surety (Guarantor)",
+      "Udoh",
+      "Ekpo",
+      "Ikot Ekpene",
+      "Eket",
+      "4 Aba Road",
+      "8 Grace Bill Road",
+      "08030001111",
+      "08030002222",
+      "NIN0001112223",
+      "NIN0002223334",
+      "Trader",
+      "Teacher",
+      "Elder",
+      "Deaconess",
+      savedLoan.surety1_passport_url!,
+      savedLoan.surety2_passport_url!,
+      "First Bank",
+      "0123456789",
+    ];
+    for (const snippet of expectedSuretySnippets) {
+      assert(
+        officer1AssessmentPage.text.includes(snippet),
+        `Pending agent assessment page missing surety/bank detail: ${snippet}`,
+      );
+    }
 
     // Submit physical assessment with partial approved amount (50,000) & 8 inspection flags
     const assessForm = buildActionForm(
@@ -453,14 +490,21 @@ async function main() {
     assert(Array.isArray(afterAssess.repayment_schedule), "repayment_schedule should be JSONB array");
     assert.equal((afterAssess.repayment_schedule as unknown[]).length, 2);
 
-    // Confirm re-visiting completed assessment page renders safely (no jsonb JSON.parse crash!)
+    // Confirm re-visiting completed assessment page renders safely (no jsonb JSON.parse crash!) and keeps surety details visible
     const completedAssessPage = await http(`/agent/loan-assessments/${createdLoanId}`, {
       cookie: officer1Cookie,
     });
     assert.equal(completedAssessPage.status, 200);
     assert(completedAssessPage.text.includes("Assessment already completed"));
     assert(completedAssessPage.text.includes("60,000"));
-    console.log("PASS: mixed-case loan officer RBAC, physical assessment, jsonb repayment schedule, and double-submit guard");
+    for (const snippet of expectedSuretySnippets) {
+      assert(
+        completedAssessPage.text.includes(snippet),
+        `Completed agent assessment page missing surety/bank detail: ${snippet}`,
+      );
+    }
+    assert(completedAssessPage.text.includes("Surety contacts verified"));
+    console.log("PASS: mixed-case loan officer RBAC, full surety details (pending + completed), physical assessment, jsonb schedule, and double-submit guard");
 
     // 5. Super admin views & disburses the loan
     const superAdminCookie = await loginAs("admin@ibomvendorshub.com", "Admin1234!", "/admin");
@@ -479,6 +523,9 @@ async function main() {
     });
     assert(adminAssessDetail.text.includes("Approved loan terms"));
     assert(adminAssessDetail.text.includes("Disbursement"));
+    assert(adminAssessDetail.text.includes("First Surety (Guarantor)"));
+    assert(adminAssessDetail.text.includes("NIN0001112223"));
+    assert(adminAssessDetail.text.includes("NIN0002223334"));
 
     // Extract the disbursement form (the form containing action/input for disburse)
     const dom = new JSDOM(adminAssessDetail.text);

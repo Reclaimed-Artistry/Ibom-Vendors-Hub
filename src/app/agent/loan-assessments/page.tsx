@@ -19,6 +19,10 @@ interface AssessmentRow {
   total_repayable: number;
   status: string;
   assessment_status: string;
+  surety1_full_name: string;
+  surety1_phone_1: string | null;
+  surety2_full_name: string;
+  surety2_phone_1: string | null;
   created_at: string;
 }
 
@@ -35,7 +39,10 @@ export default async function AgentAssessmentsPage() {
                 coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
                 l.loan_type,
                 coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
-                l.status, l.assessment_status, l.created_at
+                l.status, l.assessment_status,
+                l.surety1_full_name, l.surety1_phone_1,
+                l.surety2_full_name, l.surety2_phone_1,
+                l.created_at
            from loan_applications l
            left join users u on u.id = l.user_id
           where lower(l.agent_assigned) = lower($1)
@@ -48,7 +55,10 @@ export default async function AgentAssessmentsPage() {
                 coalesce(l.approved_amount, l.loan_amount_figures) as loan_amount_figures,
                 l.loan_type,
                 coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
-                l.status, l.assessment_status, l.created_at
+                l.status, l.assessment_status,
+                l.surety1_full_name, l.surety1_phone_1,
+                l.surety2_full_name, l.surety2_phone_1,
+                l.created_at
            from loan_applications l
            left join users u on u.id = l.user_id
           where lower(l.agent_assigned) = lower($1)
@@ -117,6 +127,11 @@ export default async function AgentAssessmentsPage() {
                       <td className="px-5 py-3">
                         <div className="font-medium text-ink-900">{app.full_name}</div>
                         <p className="text-xs text-ink-500">{app.email ?? "—"}</p>
+                        <p className="mt-0.5 text-[11px] text-ink-500">
+                          Sureties: {app.surety1_full_name}
+                          {app.surety1_phone_1 ? ` (${app.surety1_phone_1})` : ""} · {app.surety2_full_name}
+                          {app.surety2_phone_1 ? ` (${app.surety2_phone_1})` : ""}
+                        </p>
                       </td>
                       <td className="px-5 py-3">
                         <p className="font-medium text-ink-900">
@@ -191,6 +206,11 @@ export default async function AgentAssessmentsPage() {
                       <td className="px-5 py-3">
                         <div className="font-medium text-ink-900">{app.full_name}</div>
                         <p className="text-xs text-ink-500">{app.email ?? "—"}</p>
+                        <p className="mt-0.5 text-[11px] text-ink-500">
+                          Sureties: {app.surety1_full_name}
+                          {app.surety1_phone_1 ? ` (${app.surety1_phone_1})` : ""} · {app.surety2_full_name}
+                          {app.surety2_phone_1 ? ` (${app.surety2_phone_1})` : ""}
+                        </p>
                       </td>
                       <td className="px-5 py-3">
                         <p className="font-medium text-ink-900">
