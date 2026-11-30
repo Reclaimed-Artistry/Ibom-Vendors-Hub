@@ -62,9 +62,10 @@ function isLoanAgentAllowedPath(pathname: string): boolean {
 }
 
 // Platform routes must never be rewritten into non-existent tenant pages.
-const PUBLIC_PLATFORM_ROUTES = /^\/(browse|stores|about|contact|terms|privacy|sell|loan)(?:\/|$)/;
+const PUBLIC_PLATFORM_ROUTES = /^\/(browse|stores|guides|about|contact|terms|privacy|sell|loan)(?:\/|$)/;
 const PLATFORM_ROUTES = /^\/(checkout|cart|pay|login|logout|register|forgot-password|reset-password|verify-email|auth|account|vendor|admin|agent|track|forbidden)(?:\/|$)/;
 const PUBLIC_BRAND_PATHS = new Set<string>(PUBLIC_BRAND_ASSET_PATHS);
+const GOOGLE_VERIFICATION_FILE = /^\/google[a-z0-9]+\.html$/i;
 const CRAWLER_PATHS = new Set(["/robots.txt", "/sitemap.xml"]);
 const PASSTHROUGH_PREFIXES = ["/api", "/_next", "/s/", "/uploads/", "/favicon", "/images", "/brand/"];
 
@@ -112,9 +113,10 @@ export async function middleware(request: NextRequest) {
     return applyNoStoreHeaders(NextResponse.redirect(destination, 301), request);
   }
 
-  // Public, fixed brand artwork is independent of tenant/preview routing and
-  // must not inherit a page's noindex headers or require a storefront/login.
-  if (PUBLIC_BRAND_PATHS.has(pathname)) {
+  // Public, fixed brand artwork and AdSense / Search Console verification files
+  // are independent of tenant/preview routing and must stay directly fetchable
+  // across apex, www, and storefront hosts without no-store or tenant rewrites.
+  if (PUBLIC_BRAND_PATHS.has(pathname) || pathname === "/ads.txt" || GOOGLE_VERIFICATION_FILE.test(pathname)) {
     return NextResponse.next();
   }
 

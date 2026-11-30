@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Store, Truck, UserPlus, UserRound } from "lucide-react";
+import { BookOpen, LayoutDashboard, Store, Truck, UserPlus, UserRound } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { CartButton } from "@/components/cart";
 import { SmartSearch } from "@/components/smart-search";
@@ -30,6 +30,9 @@ export async function SiteHeader() {
         <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
           <Link href="/browse" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 sm:flex">
             <Store className="size-4" /> Browse
+          </Link>
+          <Link href="/guides" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 md:flex">
+            <BookOpen className="size-4" /> Guides
           </Link>
           <Link href="/track" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 sm:flex">
             <Truck className="size-4" /> Track

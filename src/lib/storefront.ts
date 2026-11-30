@@ -273,7 +273,8 @@ export async function getMarketplaceStores(query: {
          from stores s
          left join store_categories c on c.id = s.category_id
          ${where}
-         order by s.is_featured desc, s.rating_avg desc, s.created_at desc
+         order by (exists (select 1 from products p where p.store_id = s.id and p.is_available)) desc,
+                  product_count desc, s.is_featured desc, s.rating_avg desc, s.created_at desc
          limit ${limit} offset ${offset}`,
       params,
     );
@@ -283,9 +284,14 @@ export async function getMarketplaceStores(query: {
 
 export const getCategoriesWithCounts = cache(async () => {
   return withPublic(async (db) =>
-    db.query<StoreCategory & { store_count: number }>(
+    db.query<StoreCategory & { store_count: number; product_count: number; stocked_store_count: number }>(
       `select c.*,
-              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id where a.category_id = c.id and store_is_live(s.id)) as store_count
+              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id where a.category_id = c.id and store_is_live(s.id)) as store_count,
+              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id
+                where a.category_id = c.id and store_is_live(s.id)
+                  and exists (select 1 from products p where p.store_id = s.id and p.is_available)) as stocked_store_count,
+              (select count(*)::int from products p join stores s on s.id = p.store_id
+                where coalesce(p.marketplace_category_id, s.category_id) = c.id and p.is_available and store_is_live(s.id)) as product_count
          from store_categories c
         where c.is_active = true
         order by c.sort_order, c.name`,
@@ -343,7 +349,8 @@ export async function getMarketplaceHighlights() {
               (select count(*)::int from products p where p.store_id = s.id and p.is_available) as product_count
          from stores s left join store_categories c on c.id = s.category_id
         where store_is_live(s.id)
-        order by s.created_at desc, s.id`,
+        order by (exists (select 1 from products p where p.store_id = s.id and p.is_available)) desc,
+                 product_count desc, s.created_at desc, s.id`,
     );
     return { stats, featured };
   });

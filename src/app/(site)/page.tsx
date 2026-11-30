@@ -10,6 +10,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
+  BookOpen,
   Clock,
   FileText,
   Lock,
@@ -24,6 +25,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getCategoriesWithCounts, getMarketplaceHighlights, searchMarketplace } from "@/lib/storefront";
 import { getSettings } from "@/lib/settings";
+import { MARKETPLACE_GUIDES } from "@/lib/guides";
 import { formatMoney, truncate } from "@/lib/utils";
 
 export const metadata = publicMetadata({
@@ -88,14 +90,15 @@ export default async function HomePage() {
             <p className="mt-5 max-w-xl text-base leading-7 text-ink-200">
               {highlights.stats.stores > 0 ? (
                 <>
-                  From Mama Put Kitchen in Uyo to Uyo Gadget Mart and Royal Fashion, discover verified vendors
-                  across Akwa Ibom. Order in minutes, track every step, and pay securely — all in one place.
-                  {highlights.stats.stores} verified vendor{highlights.stats.stores === 1 ? "" : "s"} and counting.
+                  Discover verified fashion boutiques, food kitchens, gadget stores, skilled artisans, and property
+                  agents across Uyo and Akwa Ibom State. Compare real catalogues, book local services, track every
+                  order, and pay safely with Delivery PIN protection —{" "}
+                  {highlights.featured.length} live storefront{highlights.featured.length === 1 ? "" : "s"} and counting.
                 </>
               ) : (
                 <>
-                  Akwa Ibom&apos;s best businesses are moving online here. From Uyo eateries to Ikot Ekpene
-                  craftsmen, open your storefront today and be the first business customers find on the hub.
+                  Akwa Ibom&apos;s local businesses are moving online here. From Uyo eateries to Ikot Ekpene
+                  craftsmen, open your storefront today and reach customers across the state.
                 </>
               )}
             </p>
@@ -171,26 +174,26 @@ export default async function HomePage() {
       {/* Social proof / trust badges */}
       <section className="py-8 bg-white border-b border-ink-100">
         <div className="container-page">
-          <div className="flex flex-wrap justify-center gap-6 md:gap-12 lg:gap-16 opacity-90 grayscale">
+          <div className="flex flex-wrap justify-center gap-6 md:gap-12 lg:gap-16">
             <div className="flex items-center gap-2">
-              <Star className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">5,000+ orders delivered</span>
+              <ShieldCheck className="size-5 text-brand-700" />
+              <span className="text-sm font-medium text-ink-700">NIN &amp; residence-checked vendors</span>
             </div>
             <div className="flex items-center gap-2">
-              <ShieldCheck className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">Verified local vendors</span>
+              <Lock className="size-5 text-brand-700" />
+              <span className="text-sm font-medium text-ink-700">6-digit Delivery PIN protection</span>
             </div>
             <div className="flex items-center gap-2">
-              <Clock className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">Same-day delivery in Uyo</span>
+              <Clock className="size-5 text-brand-700" />
+              <span className="text-sm font-medium text-ink-700">Live order &amp; production tracking</span>
             </div>
             <div className="flex items-center gap-2">
-              <Phone className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">Local support, Akwa Ibom</span>
+              <Truck className="size-5 text-brand-700" />
+              <span className="text-sm font-medium text-ink-700">Uyo dispatch &amp; shop pickup</span>
             </div>
             <div className="flex items-center gap-2">
-              <Lock className="size-5 text-brand-500" />
-              <span className="text-sm font-medium text-ink-600">Secure payments</span>
+              <Phone className="size-5 text-brand-700" />
+              <span className="text-sm font-medium text-ink-700">Local Akwa Ibom support</span>
             </div>
           </div>
         </div>
@@ -327,61 +330,83 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Vendor spotlights */}
+      {/* Marketplace standards & editorial guides */}
+      <section className="bg-white py-14 border-t border-ink-100">
+        <div className="container-page">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Built for real commerce</p>
+            <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">How Ibom Vendors Hub works</h2>
+            <p className="mt-2 text-sm leading-7 text-ink-600">
+              Every part of the platform is designed to replace risky direct-message transfers with transparent storefronts, clear fulfilment timelines, and accountable local businesses.
+            </p>
+          </div>
+          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-5">
+              <ShieldCheck className="size-5 text-brand-700" />
+              <h3 className="mt-3 text-sm font-bold text-ink-900">1. Merchant vetting</h3>
+              <p className="mt-2 text-sm leading-6 text-ink-600">
+                Vendors submit NIN, proof of residence, and category details for 48-hour review before opening publicly.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-5">
+              <Package className="size-5 text-brand-700" />
+              <h3 className="mt-3 text-sm font-bold text-ink-900">2. Clear pricing &amp; quotes</h3>
+              <p className="mt-2 text-sm leading-6 text-ink-600">
+                Shop fixed prices, compare starting-from service rates, book artisan site inspections, or request custom tailoring quotations.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-5">
+              <Lock className="size-5 text-brand-700" />
+              <h3 className="mt-3 text-sm font-bold text-ink-900">3. Delivery PIN protection</h3>
+              <p className="mt-2 text-sm leading-6 text-ink-600">
+                Inspect your order at delivery or shop pickup before sharing your secret 6-digit Delivery PIN to release vendor payout.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-5">
+              <FileText className="size-5 text-brand-700" />
+              <h3 className="mt-3 text-sm font-bold text-ink-900">4. MSME working capital</h3>
+              <p className="mt-2 text-sm leading-6 text-ink-600">
+                Growing Akwa Ibom businesses can apply for verified Pure Loans or Financial Leases with Money Steward at 10% monthly reducing balance.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Guides */}
       <section className="py-14 bg-ink-50">
         <div className="container-page">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Vendor spotlights</p>
-              <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Meet the businesses behind the hub</h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Buyer &amp; merchant resources</p>
+              <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Akwa Ibom shopping &amp; business guides</h2>
             </div>
+            <Link href="/guides" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
+              All guides <ArrowRight className="size-4" />
+            </Link>
           </div>
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="group card rounded-2xl border border-ink-100 bg-white p-6 hover:border-brand-300 transition-colors">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700">
-                  <Store className="size-5" />
-                </div>
+            {MARKETPLACE_GUIDES.slice(0, 3).map((guide) => (
+              <article key={guide.slug} className="group card flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-6 transition-colors hover:border-brand-300">
                 <div>
-                  <p className="font-semibold text-ink-900">Mama Put Kitchen</p>
-                  <p className="text-xs text-ink-500">Uyo · Local dishes</p>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-brand-700">
+                      <BookOpen className="size-3.5" /> {guide.category}
+                    </span>
+                    <span className="text-ink-400">{guide.readingTime}</span>
+                  </div>
+                  <h3 className="mt-3 font-display text-lg leading-snug text-ink-900">
+                    <Link href={`/guides/${guide.slug}`} className="hover:text-brand-800">
+                      {guide.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-ink-600">{guide.summary}</p>
                 </div>
-              </div>
-              <p className="text-sm leading-6 text-ink-600 mb-4">
-                Serving authentic Akwa Ibom home cooking since 2018. From afang soup to ekpang nkukwo, every dish is made fresh with ingredients from Uyo&rsquo;s local markets.
-              </p>
-              <Link href="/sell" className="text-xs font-semibold text-brand-700 hover:underline">View storefront →</Link>
-            </div>
-            <div className="group card rounded-2xl border border-ink-100 bg-white p-6 hover:border-brand-300 transition-colors">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700">
-                  <Truck className="size-5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-ink-900">Uyo Gadget Mart</p>
-                  <p className="text-xs text-ink-500">Uyo · Phones & accessories</p>
-                </div>
-              </div>
-              <p className="text-sm leading-6 text-ink-600 mb-4">
-                Your neighborhood tech shop for phones, accessories, and repairs. Same-day service with a 3-month warranty on all repairs.
-              </p>
-              <Link href="/sell" className="text-xs font-semibold text-brand-700 hover:underline">View storefront →</Link>
-            </div>
-            <div className="group card rounded-2xl border border-ink-100 bg-white p-6 hover:border-brand-300 transition-colors">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700">
-                  <Star className="size-5 text-gold-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-ink-900">Royal Fashion</p>
-                  <p className="text-xs text-ink-500">Ikot Ekpene · Fabrics & tailoring</p>
-                </div>
-              </div>
-              <p className="text-sm leading-6 text-ink-600 mb-4">
-                Bespoke Ankara and traditional wear for men, women and children. Custom tailoring with delivery across Akwa Ibom.
-              </p>
-              <Link href="/sell" className="text-xs font-semibold text-brand-700 hover:underline">View storefront →</Link>
-            </div>
+                <Link href={`/guides/${guide.slug}`} className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
+                  Read full guide <ArrowRight className="size-3.5" />
+                </Link>
+              </article>
+            ))}
           </div>
         </div>
       </section>

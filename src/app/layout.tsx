@@ -57,15 +57,17 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="w-full max-w-full overflow-x-clip">
-      <body className="w-full max-w-full overflow-x-clip">
-        <CartProvider>{children}</CartProvider>
-        <SiteMotion />
-        <VisitBeacon />
+      <head>
         <script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8913201913917754"
           crossOrigin="anonymous"
         />
+      </head>
+      <body className="w-full max-w-full overflow-x-clip">
+        <CartProvider>{children}</CartProvider>
+        <SiteMotion />
+        <VisitBeacon />
       </body>
     </html>
   );

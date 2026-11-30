@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { withPublic } from "@/lib/db";
+import { MARKETPLACE_GUIDES } from "@/lib/guides";
 import { crawlerContext, listingCanonical, siteUrl, storeUrl } from "@/lib/seo";
 
 interface SitemapStore { id: string; slug: string; updated_at: string | Date }
@@ -24,6 +25,7 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
           order by p.slug`,
         [store.id],
       );
+      if (products.length === 0) return [];
       return [
         { url: storeUrl(store.slug), lastModified: store.updated_at },
         { url: storeUrl(store.slug, "/products") },
@@ -36,7 +38,9 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
 
     const categories = await db.query<{ slug: string; product_count: number; store_count: number }>(
       `select c.slug,
-              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id where a.category_id = c.id and store_is_live(s.id)) as store_count,
+              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id
+                where a.category_id = c.id and store_is_live(s.id)
+                  and exists (select 1 from products p where p.store_id = s.id and p.is_available)) as store_count,
               (select count(*)::int from products p join stores s on s.id = p.store_id
                 where coalesce(p.marketplace_category_id, s.category_id) = c.id and p.is_available and store_is_live(s.id)) as product_count
          from store_categories c where c.is_active order by c.sort_order, c.slug`,
@@ -46,8 +50,19 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
               (select count(*)::int from products p join stores s on s.id = p.store_id
                 where p.is_available and store_is_live(s.id)) as product_count`,
     );
-    const entries: MetadataRoute.Sitemap = ["/", "/browse", "/stores", "/about", "/contact", "/sell", "/terms", "/privacy"]
-      .map((path) => ({ url: siteUrl(path) }));
+    const entries: MetadataRoute.Sitemap = [
+      "/",
+      "/browse",
+      "/stores",
+      "/guides",
+      ...MARKETPLACE_GUIDES.map((guide) => `/guides/${guide.slug}`),
+      "/about",
+      "/contact",
+      "/sell",
+      "/loan",
+      "/terms",
+      "/privacy",
+    ].map((path) => ({ url: siteUrl(path) }));
     const addListingPages = (path: string, total: number, perPage: number, category?: string) => {
       for (let page = category ? 1 : 2; page <= Math.ceil(total / perPage); page += 1) {
         entries.push({ url: listingCanonical(siteUrl(path), { category, page: String(page) }) });

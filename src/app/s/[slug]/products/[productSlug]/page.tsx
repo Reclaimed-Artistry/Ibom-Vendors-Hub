@@ -242,7 +242,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="space-y-6">
           <Card className="card-pad">
             <h2 className="text-base font-semibold text-ink-900">Description</h2>
-            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-600">{product.description}</p>
+            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-600">
+              {product.description?.trim()
+                ? product.description
+                : `${product.name} is offered by ${store.name} in ${store.city || "Akwa Ibom"}, ${store.state || "Akwa Ibom"}. ${category?.description ? `${category.description} ` : ""}Use ${product.kind === "service" ? "service booking or direct storefront contact" : "cart checkout or storefront contact"} to confirm availability and ${store.accepts_pickup ? "pickup or delivery" : "delivery"} details.`}
+            </p>
 
             {Object.keys(product.specifications ?? {}).length ? (
               <div className="mt-5">

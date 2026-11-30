@@ -20,7 +20,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     title: `${sp.q ? `Vendor Search: ${seoDescription(sp.q, "", 50)}` : `${category?.name || "Verified Vendors"} in Akwa Ibom`}${page > 1 ? ` — Page ${page}` : ""} · Ibom Vendors Hub`,
     description: `Discover ${category ? `${category.name.toLowerCase()} businesses` : "verified local businesses"} in Uyo and across Akwa Ibom, Nigeria. Visit independent storefronts, explore catalogues and contact vendors.`,
     url: listingCanonical(siteUrl("/stores"), { ...sp, category: category?.slug }),
-    index: !sp.q && (!sp.category || Boolean(category && category.store_count > 0)),
+    index: !sp.q && (!sp.category || Boolean(category && category.stocked_store_count > 0)),
   });
 }
 export const dynamic = "force-dynamic";
@@ -92,6 +92,27 @@ export default async function StoresPage({
       )}
 
       <Pagination page={page} totalPages={totalPages} buildHref={(next) => `/stores?${new URLSearchParams({ ...(sp.category ? { category: sp.category } : {}), ...(sp.q ? { q: sp.q } : {}), page: String(next) }).toString()}`} />
+
+      <section className="mt-12 rounded-3xl border border-ink-100 bg-white p-6 sm:p-8">
+        <div className="grid gap-6 md:grid-cols-[1.4fr_0.6fr] md:items-center">
+          <div>
+            <h2 className="font-display text-xl text-ink-900">
+              Independent Akwa Ibom businesses, verified before going live
+            </h2>
+            <p className="mt-2 text-sm leading-7 text-ink-600">
+              Each storefront on Ibom Vendors Hub operates on its own web address and manages its own stock, bookings, operating hours, and pickup or dispatch rates across Uyo and neighbouring LGAs. Businesses with active catalogues appear first so you can browse available items immediately.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 text-xs font-semibold">
+            <Link href="/sell" className="btn-primary justify-center">
+              Open your free storefront →
+            </Link>
+            <Link href="/guides/start-your-online-storefront-akwa-ibom" className="btn-secondary justify-center">
+              Read merchant growth guide →
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
