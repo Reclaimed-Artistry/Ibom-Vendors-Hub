@@ -91,7 +91,7 @@ export default async function AboutPage() {
           <h2 className="font-display text-xl text-ink-900">How storefront onboarding works</h2>
           <ol className="mt-4 space-y-2.5 text-sm leading-6 text-ink-700">
             <li>1. Create a customer account or sign in, then register your business and select your categories.</li>
-            <li>2. Receive an independent storefront address such as <code className="rounded bg-white px-1.5 py-0.5 text-xs">yourbusiness.{settings.main_domain}</code>.</li>
+            <li>2. Receive an independent storefront address such as <code className="break-all rounded bg-white px-1.5 py-0.5 text-xs">yourbusiness.{settings.main_domain}</code>.</li>
             <li>3. Add authentic product photography, pricing (fixed, starting-from, or quote), and LGA delivery rates.</li>
             <li>4. Accept orders, share tracking updates, and confirm Delivery PINs—with free store ownership and zero setup fees.</li>
           </ol>

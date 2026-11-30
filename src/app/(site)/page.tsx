@@ -143,15 +143,15 @@ export default async function HomePage() {
                   </Link>
                 )}
                 <dl className="mt-6 grid grid-cols-3 gap-2 text-center text-white sm:gap-3">
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
+                  <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
                     <dt className="whitespace-nowrap text-[clamp(8px,2.6vw,10px)] uppercase tracking-wide text-ink-300">Store ownership</dt>
                     <dd className="mt-1 text-sm font-semibold">Free</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
+                  <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
                     <dt className="whitespace-nowrap text-[clamp(8px,2.6vw,10px)] uppercase tracking-wide text-ink-300">Setup fee</dt>
                     <dd className="mt-1 text-sm font-semibold">₦0</dd>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
+                  <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-2 sm:p-3">
                     <dt className="whitespace-nowrap text-[clamp(8px,2.6vw,10px)] uppercase tracking-wide text-ink-300">Categories</dt>
                     <dd className="mt-1 text-sm font-semibold">{categories.length}</dd>
                   </div>
@@ -219,7 +219,7 @@ export default async function HomePage() {
                 className="group card flex items-center gap-4 rounded-2xl border-ink-100 bg-gradient-to-br from-white to-brand-50/40 p-4 transition-all duration-300 hover:border-brand-200 hover:shadow-[0_12px_30px_-18px_rgba(55,65,45,0.4)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700"
               >
                 <CategoryIcon name={category.icon} />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-ink-900">{category.name}</p>
                   <p className="mt-0.5 text-xs text-ink-400">{category.store_count} vendor{category.store_count === 1 ? "" : "s"}</p>
                 </div>
@@ -416,7 +416,7 @@ export default async function HomePage() {
         <div className="relative overflow-hidden rounded-3xl bg-ink-900 px-6 py-12 sm:px-12">
           <div className="absolute -right-20 -top-24 size-80 rounded-full bg-brand-700/40 blur-3xl" aria-hidden />
           <div className="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-3xl text-white sm:text-4xl">Your business deserves its own address.</h2>
               <p className="mt-3 max-w-2xl text-sm leading-7 text-ink-200">
                 Register in minutes and get a storefront on your own subdomain — complete with catalogue, orders, payments,
@@ -445,20 +445,20 @@ export default async function HomePage() {
                 )}
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-4 text-white">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <dl className="grid min-w-0 grid-cols-1 gap-4 text-white sm:grid-cols-2">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <dt className="text-xs text-ink-300">Storefront</dt>
-                <dd className="mt-1 text-sm font-semibold">yourbusiness.{process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "ibomvendorshub.com"}</dd>
+                <dd className="mt-1 break-words text-sm font-semibold [overflow-wrap:anywhere]">yourbusiness.{process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "ibomvendorshub.com"}</dd>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <dt className="text-xs text-ink-300">Store ownership</dt>
                 <dd className="mt-1 text-sm font-semibold">Absolutely free</dd>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <dt className="text-xs text-ink-300">Payments</dt>
                 <dd className="mt-1 text-sm font-semibold">Vendor bank transfer</dd>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <dt className="text-xs text-ink-300">Support</dt>
                 <dd className="mt-1 text-sm font-semibold">Local team</dd>
               </div>
