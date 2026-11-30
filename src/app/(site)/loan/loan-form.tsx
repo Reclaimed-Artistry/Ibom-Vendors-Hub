@@ -1,11 +1,19 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { saveLoanApplicationAction } from "@/app/actions/loans";
+import {
+  LOAN_LENDER_NAME,
+  LOAN_TERMS_EFFECTIVE_DATE,
+  LOAN_TERMS_SECTIONS,
+} from "@/lib/loan-terms";
 import { Alert, Button, Field } from "@/components/ui";
 import {
+  ChevronDown,
+  ChevronUp,
   CreditCard,
+  FileText,
   Loader2,
   Mail,
   User,
@@ -27,6 +35,7 @@ export function LoanApplicationForm({
     saveLoanApplicationAction,
     {} as { error?: string; message?: string; reference?: string; fieldErrors?: FieldError },
   );
+  const [termsExpanded, setTermsExpanded] = useState(false);
 
   useEffect(() => {
     if (state.error || state.message) {
@@ -1072,27 +1081,113 @@ export function LoanApplicationForm({
 
           {/* Terms */}
           <section className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
-            <h2 className="text-sm font-semibold text-brand-800 uppercase tracking-wider mb-4">
-              Terms & conditions
-            </h2>
-            <div className="flex gap-3 mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-brand-800 uppercase tracking-wider flex items-center gap-2">
+                  <FileText className="size-4 shrink-0" /> Terms &amp; conditions
+                </h2>
+                <p className="mt-1 text-xs text-ink-500">
+                  Read the {LOAN_LENDER_NAME} Loan Agreement below carefully before accepting and submitting your application.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/loan/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 transition-colors"
+                >
+                  Open standalone page ↗
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setTermsExpanded((prev) => !prev)}
+                  aria-expanded={termsExpanded}
+                  aria-controls="loan-terms-document"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-100 transition-colors"
+                >
+                  {termsExpanded ? (
+                    <>
+                      Collapse document <ChevronUp className="size-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      Expand full document <ChevronDown className="size-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="loan-terms-document"
+              tabIndex={0}
+              role="region"
+              aria-label="Loan Terms and Conditions document"
+              className={`rounded-xl border border-ink-200 bg-ink-50/70 p-4 sm:p-5 text-xs leading-6 text-ink-700 focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                termsExpanded ? "" : "max-h-72 overflow-y-auto"
+              }`}
+            >
+              <div className="border-b border-ink-200 pb-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-ink-900">
+                    Loan Facility Terms &amp; Conditions ({LOAN_LENDER_NAME})
+                  </p>
+                  <p className="text-[11px] text-ink-500">
+                    Effective {LOAN_TERMS_EFFECTIVE_DATE} · Ibom Vendors Hub MSME Credit Portal
+                  </p>
+                </div>
+                <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-semibold text-brand-800">
+                  10% / month · 1–12 months
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {LOAN_TERMS_SECTIONS.map((section) => (
+                  <div key={section.number} className="space-y-1.5">
+                    <h3 className="text-xs font-bold text-ink-900">
+                      {section.number}. {section.title}
+                    </h3>
+                    {section.paragraphs.map((paragraph, idx) => (
+                      <p key={idx} className="text-xs leading-5 text-ink-700">
+                        {paragraph}
+                      </p>
+                    ))}
+                    {section.bullets ? (
+                      <ul className="list-disc pl-5 space-y-1 text-xs leading-5 text-ink-700">
+                        {section.bullets.map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-start gap-3">
               <input
                 id="terms_accepted"
                 name="terms_accepted"
                 type="checkbox"
-                className="size-4 text-brand-600 mt-0.5"
+                className="size-4 text-brand-600 mt-1 shrink-0"
                 required
               />
               <label htmlFor="terms_accepted" className="text-sm text-ink-700 leading-6 cursor-pointer">
-                I accept the{" "}
-                <span className="font-semibold text-ink-900">Terms &amp; Conditions</span>
-                and confirm that all information provided is true and correct.
+                I have read and accept the{" "}
+                <span className="font-semibold text-ink-900">Loan Terms &amp; Conditions</span>{" "}
+                above and confirm that all information provided (including surety and bank account details) is true and correct.
               </label>
             </div>
-            <p className="text-xs text-ink-400">
-              Interest is fixed at 10% per month on the reducing balance.
-              Applications are reviewed by an assigned loan officer who will
-              contact you for a physical assessment before a decision is made.
+            <p className="mt-3 text-xs text-ink-500">
+              Interest is fixed at 10% per month (1 to 12 months). Applications are reviewed by an assigned loan officer who will contact you for a physical assessment before a decision is made.{" "}
+              <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">
+                Platform Terms
+              </Link>{" "}
+              ·{" "}
+              <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">
+                Privacy Policy
+              </Link>
             </p>
           </section>
 

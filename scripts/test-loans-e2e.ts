@@ -146,6 +146,16 @@ async function main() {
     assert(publicLoanPage.text.includes("Apply for a loan"));
     assert(publicLoanPage.text.includes("Sign in required to submit a loan application"));
     assert(publicLoanPage.text.includes("/login?next=/loan"));
+    assert(publicLoanPage.text.includes('id="loan-terms-document"'));
+    assert(publicLoanPage.text.includes("Loan Facility Terms &amp; Conditions"));
+    assert(publicLoanPage.text.includes("Two Verifiable Sureties"));
+    assert(publicLoanPage.text.includes('href="/loan/terms"'));
+
+    const loanTermsPage = await http("/loan/terms");
+    assert.equal(loanTermsPage.status, 200);
+    assert(loanTermsPage.text.includes("Loan Terms &amp; Conditions"));
+    assert(loanTermsPage.text.includes("Two Verifiable Sureties"));
+    assert(loanTermsPage.text.includes("Default, Misrepresentation &amp; Recovery Remedies"));
 
     for (const protectedPath of [
       "/account/loans",
