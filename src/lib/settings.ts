@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { systemDb } from "@/lib/db";
 import type { PlatformSettings } from "@/lib/types";
 import { appUrl, rootDomain } from "@/lib/domains";
+import { DEFAULT_PRIVACY_POLICY, DEFAULT_TERMS_OF_SERVICE } from "@/lib/legal-defaults";
 
 const DEFAULTS: PlatformSettings = {
   id: 1,
@@ -28,8 +29,8 @@ const DEFAULTS: PlatformSettings = {
   google_signin_enabled: true,
   email_from: null,
   expiry_reminder_days: [7, 3, 1],
-  terms_markdown: null,
-  privacy_markdown: null,
+  terms_markdown: DEFAULT_TERMS_OF_SERVICE,
+  privacy_markdown: DEFAULT_PRIVACY_POLICY,
   social: {},
   maintenance_mode: false,
 };
@@ -43,6 +44,14 @@ async function loadSettings(): Promise<PlatformSettings> {
     return {
       ...DEFAULTS,
       ...row,
+      terms_markdown:
+        row.terms_markdown && row.terms_markdown.trim().length >= 800
+          ? row.terms_markdown
+          : DEFAULT_TERMS_OF_SERVICE,
+      privacy_markdown:
+        row.privacy_markdown && row.privacy_markdown.trim().length >= 800
+          ? row.privacy_markdown
+          : DEFAULT_PRIVACY_POLICY,
       commission_rate: Number(row.commission_rate),
       expiry_reminder_days: row.expiry_reminder_days?.length ? row.expiry_reminder_days : [7, 3, 1],
       social: row.social ?? {},

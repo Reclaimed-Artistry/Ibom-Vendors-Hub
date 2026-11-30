@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     title: `${sp.q ? `Search: ${seoDescription(sp.q, "", 60)}` : `${subject} in Akwa Ibom`}${page > 1 ? ` — Page ${page}` : ""} · Ibom Vendors Hub`,
     description: category?.description || `Browse ${subject.toLowerCase()} from verified vendors in Uyo and across Akwa Ibom, Nigeria. Compare listings, visit local storefronts and contact vendors.`,
     url: listingCanonical(siteUrl("/browse"), { ...sp, category: category?.slug }),
-    index: !sp.q && (!sp.category || Boolean(category && category.store_count > 0)),
+    index: !sp.q && (!sp.category || Boolean(category && category.product_count > 0)),
   });
 }
 export const dynamic = "force-dynamic";
@@ -235,6 +235,27 @@ export default async function BrowsePage({
       )}
 
       <Pagination page={page} totalPages={totalPages} buildHref={buildHref} />
+
+      <section className="mt-12 rounded-3xl border border-ink-100 bg-white p-6 sm:p-8">
+        <div className="grid gap-6 md:grid-cols-[1.4fr_0.6fr] md:items-center">
+          <div>
+            <h2 className="font-display text-xl text-ink-900">
+              Buying safely across Uyo and Akwa Ibom&apos;s 31 LGAs
+            </h2>
+            <p className="mt-2 text-sm leading-7 text-ink-600">
+              Every vendor listed in our marketplace directory undergoes NIN and proof-of-residence review prior to approval. Compare fixed prices, starting-from estimates, and made-to-order timelines—and keep your secret 6-digit Delivery PIN private until your item physically arrives or you collect it at the merchant&apos;s shop.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 text-xs font-semibold">
+            <Link href="/guides/safe-online-shopping-guide-akwa-ibom" className="btn-secondary justify-center">
+              Safe online shopping guide →
+            </Link>
+            <Link href="/guides/akwa-ibom-delivery-pickup-zones-guide" className="btn-ghost justify-center">
+              Delivery &amp; shop pickup guide →
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

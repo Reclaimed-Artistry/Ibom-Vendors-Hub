@@ -1,27 +1,43 @@
+import Link from "next/link";
 import { getSettings } from "@/lib/settings";
-
 import { publicMetadata, siteUrl } from "@/lib/seo";
+import { DEFAULT_PRIVACY_POLICY } from "@/lib/legal-defaults";
+import { LegalMarkdown } from "@/components/legal-markdown";
 
 export const metadata = publicMetadata({
-  title: "Privacy policy · Ibom Vendors Hub",
-  description: "Learn how Ibom Vendors Hub handles personal information for customer accounts, vendor storefronts, orders and support.",
+  title: "Privacy Policy · Ibom Vendors Hub",
+  description:
+    "Learn how Ibom Vendors Hub handles personal information, Google AdSense advertising cookies, customer accounts, vendor verification and orders.",
   url: siteUrl("/privacy"),
 });
 
 export default async function PrivacyPage() {
   const settings = await getSettings();
-  const sections = (settings.privacy_markdown ?? "").split("\n").filter((line) => line.trim());
+  const markdown =
+    settings.privacy_markdown && settings.privacy_markdown.trim().length >= 800
+      ? settings.privacy_markdown
+      : DEFAULT_PRIVACY_POLICY;
+
   return (
-    <div className="container-page max-w-3xl py-12 prose-site">
-      <h1 className="font-display text-3xl">Privacy policy</h1>
-      <p className="text-xs text-ink-400">Last updated {new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
-      {sections.length === 0 ? <p>The platform administrator has not published a privacy policy yet.</p> : null}
-      {sections.map((line, index) => {
-        if (line.startsWith("## ")) return <h2 key={index}>{line.replace("## ", "")}</h2>;
-        if (line.startsWith("# ")) return <h1 key={index}>{line.replace("# ", "")}</h1>;
-        if (line.startsWith("- ")) return <li key={index}>{line.replace("- ", "")}</li>;
-        return <p key={index}>{line}</p>;
-      })}
+    <div className="container-page max-w-3xl py-12">
+      <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-sm sm:p-10">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Legal &amp; Compliance</p>
+        <h1 className="mt-2 font-display text-3xl text-ink-900">Privacy Policy</h1>
+        <p className="mt-1 text-xs text-ink-400">
+          Effective November 2026 · {settings.platform_name}
+        </p>
+        <div className="mt-6 border-t border-ink-100 pt-2">
+          <LegalMarkdown markdown={markdown} />
+        </div>
+        <div className="mt-8 flex flex-wrap gap-4 border-t border-ink-100 pt-5 text-xs text-ink-500">
+          <Link href="/terms" className="font-semibold text-brand-800 hover:underline">
+            Read Terms of Service →
+          </Link>
+          <Link href="/contact" className="font-semibold text-brand-800 hover:underline">
+            Contact Support →
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

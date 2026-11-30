@@ -11,17 +11,28 @@ import { Logo } from "@/components/logo";
 import { CustomerAnnouncements } from "@/components/announcement-strip";
 import { StoreSlugSetter } from "@/components/store-slug-setter";
 import { NO_INDEX, publicMetadata, seoDescription, storeUrl } from "@/lib/seo";
+import { withPublic } from "@/lib/db";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const { store, category, live } = await resolveStore(slug);
   if (!store) return { title: "Store not found", robots: NO_INDEX };
+  const hasListings = live
+    ? Boolean(
+        await withPublic((db) =>
+          db.maybeOne<{ ok: number }>(
+            `select 1 as ok from products where store_id = $1 and is_available limit 1`,
+            [store.id],
+          ),
+        ),
+      )
+    : false;
   return publicMetadata({
     title: `${store.name} · ${store.city || "Akwa Ibom"} | Ibom Vendors Hub`,
     description: seoDescription(store.description || store.tagline, `Explore ${category?.name.toLowerCase() || "products and services"} from ${store.name} in ${store.city || "Akwa Ibom"}, Nigeria.`),
     url: storeUrl(store.slug),
     image: store.cover_url || store.logo_url,
-    index: live,
+    index: live && hasListings,
   });
 }
 
