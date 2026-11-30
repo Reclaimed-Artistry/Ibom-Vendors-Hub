@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = publicMetadata({
   title: "Take a Loan · Ibom Vendors Hub",
   description:
-    "Apply for business funding with MONEY STEWARD on Ibom Vendors Hub. Learn how 10% monthly reducing-balance interest, Pure Loans, Financial Leases and physical assessment work.",
+    "Apply for business funding with MONEY STEWARD on Ibom Vendors Hub. Learn how 10% monthly interest, Pure Loans, Financial Leases, loan terms, and physical assessment work.",
   url: siteUrl("/loan"),
 });
 
@@ -37,7 +37,7 @@ export default async function LoanApplicationPage() {
           </div>
 
           <h2 className="font-display text-2xl text-ink-900">
-            How our business loans &amp; reducing-balance schedules work
+            How our business loans &amp; repayment schedules work
           </h2>
           <p className="text-sm leading-7 text-ink-600">
             Whether you need working capital to restock fast-moving goods (Pure Loan) or funding to acquire business equipment such as generators, ovens, freezers, or industrial sewing machines (Financial Lease), every application is reviewed personally by an assigned Akwa Ibom loan officer before approval.
@@ -46,16 +46,14 @@ export default async function LoanApplicationPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl bg-ink-50 p-5">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-800">
-                <Calculator className="size-4 text-brand-700" /> Worked reducing-balance example
+                <Calculator className="size-4 text-brand-700" /> Worked 10% monthly examples
               </p>
               <p className="mt-2 text-xs leading-6 text-ink-600">
-                On an approved <strong>₦100,000</strong> loan over <strong>4 months</strong> (₦25,000 principal per month + 10% monthly interest on the unpaid balance):
+                On an approved <strong>₦100,000</strong> facility over <strong>4 months</strong> (₦10,000/month interest, ₦140,000 total repayable):
               </p>
               <ul className="mt-2 space-y-1 text-xs text-ink-700">
-                <li>• Month 1: ₦25,000 principal + ₦10,000 interest = ₦35,000</li>
-                <li>• Month 2: ₦25,000 principal + ₦7,500 interest = ₦32,500</li>
-                <li>• Month 3: ₦25,000 principal + ₦5,000 interest = ₦30,000</li>
-                <li>• Month 4: ₦25,000 principal + ₦2,500 interest = ₦27,500</li>
+                <li>• <strong>Pure Loan</strong>: 4 equal monthly instalments of <strong>₦35,000</strong> (principal + interest).</li>
+                <li>• <strong>Financial Lease</strong>: Months 1–3 at <strong>₦10,000/month</strong> interest-only, then Month 4 balloon payment of <strong>₦110,000</strong> (₦10,000 interest + ₦100,000 principal).</li>
               </ul>
             </div>
             <div className="rounded-2xl bg-ink-50 p-5">

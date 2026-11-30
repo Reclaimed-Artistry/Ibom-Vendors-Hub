@@ -60,6 +60,7 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       "/contact",
       "/sell",
       "/loan",
+      "/loan/terms",
       "/terms",
       "/privacy",
     ].map((path) => ({ url: siteUrl(path) }));
