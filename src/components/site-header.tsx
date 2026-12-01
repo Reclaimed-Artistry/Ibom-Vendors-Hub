@@ -3,6 +3,7 @@ import { BookOpen, LayoutDashboard, Store, Truck, UserPlus, UserRound } from "lu
 import { Logo } from "@/components/logo";
 import { CartButton } from "@/components/cart";
 import { SmartSearch } from "@/components/smart-search";
+import { ChristmasLogoHat } from "@/components/christmas-theme";
 import { getCurrentUser } from "@/lib/auth";
 import { getLoanAgentByEmail } from "@/lib/loan-agents";
 
@@ -23,7 +24,10 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 w-full max-w-full border-b border-ink-100 bg-ink-50/90 backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-20 sm:gap-4">
-        <Logo height={44} href="/" />
+        <div className="relative inline-flex min-w-0 max-w-[42vw] shrink items-center sm:max-w-none sm:shrink-0">
+          <ChristmasLogoHat />
+          <Logo height={44} href="/" />
+        </div>
         <div className="hidden flex-1 lg:block">
           <SmartSearch action="/browse" marketplace placeholder="Search products, services or stores" className="mx-auto max-w-xl" />
         </div>
