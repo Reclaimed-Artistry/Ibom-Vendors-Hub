@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { saveProductAction } from "@/app/actions/vendor";
-import { getCurrentUser, getVendorContext, rateLimit, vendorSuspensionMessage } from "@/lib/auth";
+import { getCurrentUser, getVendorContext, rateLimit, vendorRemediationLockMessage, vendorSuspensionMessage } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { PRODUCT_SAVE_NAVIGATION_FIELD } from "@/lib/product-save-navigation";
 
@@ -26,8 +26,6 @@ export async function POST(request: Request) {
   if (user.role !== "vendor") return json({ error: "Only vendors can save products." }, 403);
   if (!await systemDb.maybeOne("select id from stores where owner_id=$1 limit 1", [user.id])) return json({ error: "Create your storefront before adding products." }, 403);
   const ctx = await getVendorContext();
-  const lock = vendorSuspensionMessage(ctx);
-  if (lock) return json({ error: lock }, 403);
   if (!rateLimit(`vendor-product-save:${user.id}`, 120, 10 * 60_000).allowed) return json({ error: "Too many save requests. Wait a few minutes and try again." }, 429);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "Send listing details as JSON; upload files using the media picker." }, 415);
   if (Number(request.headers.get("content-length")) > MAX_DETAILS_BYTES) return json({ error: "Listing details are too large. Upload media using the media picker." }, 413);
@@ -54,6 +52,9 @@ export async function POST(request: Request) {
       if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string" || entry[0].length > 80 || typeof entry[1] !== "string") return json({ error: "Invalid listing field." }, 400);
       if (!entry[0].startsWith("$ACTION_")) data.append(entry[0], entry[1]);
     }
+    const isExistingEdit = Boolean(String(data.get("productId") ?? "").trim());
+    const lock = isExistingEdit ? vendorRemediationLockMessage(ctx) : vendorSuspensionMessage(ctx);
+    if (lock) return json({ error: lock }, 403);
     data.set(PRODUCT_SAVE_NAVIGATION_FIELD, "1");
     const result = await saveProductAction({}, data);
     return json(result, result.error || result.fieldErrors ? 422 : 200);

@@ -296,6 +296,22 @@ export function vendorSuspensionMessage(ctx: VendorContext): string | null {
   return null;
 }
 
+/**
+ * Lock check for compliance/profile remediation actions.
+ * Manually suspended vendors may update their store details, KYC, and
+ * existing listings (or delete flagged items) so admins can review and
+ * restore their storefront, while expired or rejected accounts stay blocked.
+ */
+export function vendorRemediationLockMessage(ctx: VendorContext): string | null {
+  if (ctx.isSubscriptionExpired) {
+    return "Your vendor account is suspended because your subscription has expired. Renew your subscription to restore access.";
+  }
+  if (ctx.store.status === "rejected") {
+    return "Your store application was not approved.";
+  }
+  return null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* One-time tokens (email verification, password reset)                       */
 /* -------------------------------------------------------------------------- */

@@ -87,6 +87,12 @@ export default async function VendorStorePage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {store.status === "suspended" || store.manual_suspension ? (
+            <Alert tone="warning" title="Storefront suspended — updates allowed for review">
+              You can edit your business name, tagline, description, and contact information below to resolve the issue{store.suspension_reason ? ` (${store.suspension_reason})` : ""}. Saving your changes notifies our review team automatically. Also check{" "}
+              <Link href="/vendor/products" className="font-semibold underline">Products &amp; services</Link> if any item needs editing or removal.
+            </Alert>
+          ) : null}
           <StoreSettingsForm values={values} categories={categories} />
           <VendorKycForm kyc={kycValues} />
         </div>

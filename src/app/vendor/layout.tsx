@@ -235,11 +235,17 @@ export default async function VendorLayout({ children }: { children: React.React
               </div>
             ) : null}
             {store.status === "suspended" || store.manual_suspension ? (
-              <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-                <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  Store suspended{store.suspension_reason ? `: ${store.suspension_reason}` : ""}. Customer-facing features and store edits are paused while your data is retained.
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+                <p className="flex min-w-0 items-start gap-2">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    Store suspended{store.suspension_reason ? `: ${store.suspension_reason}` : ""}. Public storefront access, customer orders, announcements, and payouts are paused while your data is retained — you can update your store details or edit/remove existing listings for admin review.
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link href="/vendor/store" className="btn btn-primary btn-sm">Update store profile</Link>
+                  <Link href="/vendor/products" className="btn btn-secondary btn-sm">Review products</Link>
+                </div>
               </div>
             ) : null}
             {!user.emailVerified ? (
