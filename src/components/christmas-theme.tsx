@@ -47,7 +47,7 @@ export function ChristmasFairyLights({ className = "" }: { className?: string })
       aria-hidden="true"
       className={`pointer-events-none select-none w-full overflow-hidden ${className}`}
     >
-      <div className="relative mx-auto flex h-5 w-full max-w-7xl items-start justify-between px-2 sm:px-6">
+      <div className="relative mx-auto flex h-5 w-full max-w-7xl items-start justify-between px-3 sm:px-6">
         <svg
           viewBox="0 0 1200 22"
           preserveAspectRatio="none"
@@ -67,7 +67,7 @@ export function ChristmasFairyLights({ className = "" }: { className?: string })
           return (
             <span
               key={i}
-              className={`relative z-10 flex flex-col items-center ${drop} ${i > 13 ? "hidden sm:flex" : "flex"}`}
+              className={`relative z-10 flex flex-col items-center ${drop} ${i >= 12 ? "hidden sm:flex" : "flex"}`}
             >
               <span className="h-1 w-1.5 rounded-t-sm bg-ink-800" />
               <span
@@ -290,12 +290,12 @@ export function ChristmasBanner({
         className="ivh-xmas-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-gold-300/10 to-transparent"
       />
 
-      <div className="container-page relative flex flex-wrap items-center justify-between gap-2.5 pb-2.5 pt-1 text-xs sm:gap-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold-300/40 bg-gold-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-gold-100">
-            <Sparkles className="size-3 text-gold-300" /> {countdown}
+      <div className="container-page relative flex flex-col gap-2 pb-2.5 pt-1 text-xs lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 lg:flex-1 lg:flex-nowrap">
+          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-gold-300/40 bg-gold-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-gold-100">
+            <Sparkles className="size-3 shrink-0 text-gold-300" /> {countdown}
           </span>
-          <p className="min-w-0 text-xs leading-5 text-white/95 break-words">
+          <p className="min-w-[min(100%,210px)] flex-1 text-xs leading-5 text-white/95 lg:min-w-0">
             {variant === "storefront" && storeName ? (
               <>
                 <strong className="font-semibold text-gold-100">
@@ -310,7 +310,7 @@ export function ChristmasBanner({
                 <strong className="font-semibold text-gold-100">
                   Merry Christmas, Akwa Ibom!
                 </strong>{" "}
-                <span className="hidden md:inline text-white/80">
+                <span className="hidden sm:inline text-white/80">
                   Shop gifts, hampers, outfits, cakes &amp; holiday catering from trusted local vendors.
                 </span>
               </>
@@ -318,44 +318,46 @@ export function ChristmasBanner({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 lg:justify-end">
           <Link
             href={variant === "storefront" ? storeHref : "/browse"}
-            className="inline-flex items-center gap-1 rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold text-ink-900 shadow-sm transition-colors hover:bg-gold-300"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-gold-500 px-3 py-1 text-[11px] font-bold text-ink-900 shadow-sm transition-colors hover:bg-gold-300"
           >
             <Gift className="size-3 shrink-0" />
             <span>{variant === "storefront" ? "Holiday Shop" : "Shop Gifts"}</span>
             <ArrowRight className="size-3 shrink-0" />
           </Link>
 
-          <button
-            type="button"
-            onClick={toggleSnow}
-            aria-label={snowPaused ? "Turn falling snow on" : "Pause falling snow"}
-            title={snowPaused ? "Turn falling snow on" : "Pause falling snow"}
-            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-          >
-            {snowPaused ? (
-              <>
-                <Play className="size-2.5" />
-                <span className="hidden sm:inline">Snow</span>
-              </>
-            ) : (
-              <>
-                <Pause className="size-2.5" />
-                <span className="hidden sm:inline">Pause snow</span>
-              </>
-            )}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleSnow}
+              aria-label={snowPaused ? "Turn falling snow on" : "Pause falling snow"}
+              title={snowPaused ? "Turn falling snow on" : "Pause falling snow"}
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
+            >
+              {snowPaused ? (
+                <>
+                  <Play className="size-2.5 shrink-0" />
+                  <span>Snow</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="size-2.5 shrink-0" />
+                  <span>Pause snow</span>
+                </>
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label="Dismiss Christmas banner"
-            className="inline-flex size-6 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
-          >
-            <X className="size-3.5" />
-          </button>
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label="Dismiss Christmas banner"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -373,7 +375,7 @@ export function ChristmasLogoHat() {
       data-scroll-effects="off"
       aria-hidden="true"
       viewBox="0 0 36 32"
-      className="pointer-events-none absolute -left-2 -top-2.5 z-20 size-6 -rotate-12 drop-shadow-sm select-none sm:size-7"
+      className="pointer-events-none absolute -left-1.5 -top-1.5 z-20 size-5 -rotate-12 drop-shadow-sm select-none sm:-left-2 sm:-top-2 sm:size-6"
     >
       <path d="M8,19 C10,7 22,2 30,8 C26,12 24,15 24,19 Z" fill="#dc2626" />
       <path d="M12,17 C14,10 21,6 27,8" fill="none" stroke="#f87171" strokeWidth="1.5" strokeLinecap="round" />
@@ -469,7 +471,7 @@ export function ChristmasHolidayShowcase() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-gold-500/15 blur-3xl"
         />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
+        <div className="relative flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-300/40 bg-gold-500/20 px-3 py-1 text-xs font-semibold text-gold-100">
               <Gift className="size-3.5 text-gold-300" /> Christmas Season Showcase
@@ -483,7 +485,7 @@ export function ChristmasHolidayShowcase() {
           </div>
           <Link
             href="/browse"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-ink-900 shadow-md transition-colors hover:bg-gold-300 sm:text-sm"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-ink-900 shadow-md transition-colors hover:bg-gold-300 sm:w-auto sm:text-sm"
           >
             Explore all holiday listings <ArrowRight className="size-4" />
           </Link>
@@ -524,12 +526,12 @@ export function ChristmasFooterGreeting() {
       data-scroll-effects="off"
       className="border-t border-gold-300/40 bg-gradient-to-r from-[#ecfdf5] via-[#fdf3e3] to-[#fef2f2] py-2.5"
     >
-      <div className="container-page flex flex-wrap items-center justify-center gap-2 text-center text-xs font-medium text-ink-800">
-        <Sparkles className="size-3.5 text-gold-600 shrink-0" />
-        <span>
+      <div className="container-page text-center">
+        <p className="text-xs font-medium leading-5 text-ink-800">
+          <Sparkles className="mr-1.5 inline-block size-3.5 align-[-2px] text-gold-600" aria-hidden="true" />
           Wishing all Akwa Ibom vendors &amp; shoppers a joyful{" "}
           <strong className="font-semibold text-brand-900">Merry Christmas</strong> and a prosperous New Year!
-        </span>
+        </p>
       </div>
     </div>
   );

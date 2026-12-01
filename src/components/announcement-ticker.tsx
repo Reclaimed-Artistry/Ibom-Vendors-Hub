@@ -104,8 +104,8 @@ export function AnnouncementTicker({ items }: { items: Announcement[] }) {
           className="ivh-marquee flex w-max items-center py-2 text-[13px] motion-reduce:hidden"
           style={{ animationDuration: `${Math.max(18, readingTime(tune))}s` }}
         >
-          <span className="flex min-w-full items-center justify-around gap-2 px-4">{row}</span>
-          <span className="flex min-w-full items-center justify-around gap-2 px-4" aria-hidden>
+          <span className="flex min-w-[100vw] shrink-0 items-center justify-start gap-2 px-4">{row}</span>
+          <span className="flex min-w-[100vw] shrink-0 items-center justify-start gap-2 px-4" aria-hidden>
             {row}
           </span>
         </div>
