@@ -10,6 +10,7 @@ import { storeBase } from "@/lib/storefront-base";
 import { Logo } from "@/components/logo";
 import { CustomerAnnouncements } from "@/components/announcement-strip";
 import { StoreSlugSetter } from "@/components/store-slug-setter";
+import { ChristmasBanner, ChristmasSnowfall } from "@/components/christmas-theme";
 import { NO_INDEX, publicMetadata, seoDescription, storeUrl } from "@/lib/seo";
 import { withPublic } from "@/lib/db";
 
@@ -87,6 +88,7 @@ export default async function StorefrontLayout({
           </div>
         ) : null}
       </header>
+      <ChristmasBanner variant="storefront" storeName={store.name} storeHref={`${base}/products`} />
       <CustomerAnnouncements storeId={store.id} />
       <main className="flex-1">{children}</main>
       <footer className="border-t border-ink-100 bg-white py-8">
@@ -105,6 +107,7 @@ export default async function StorefrontLayout({
         </div>
       </footer>
       <CartDrawer base={base} />
+      <ChristmasSnowfall />
     </div>
   );
 }

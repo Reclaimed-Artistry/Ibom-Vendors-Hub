@@ -219,3 +219,74 @@
 .group:focus-within .ivh-marquee {
   animation-play-state: paused;
 }
+
+/* === SEASONAL: CHRISTMAS THEME (safe to remove after holidays) === */
+@keyframes ivh-xmas-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+    filter: brightness(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+    filter: brightness(1.35) drop-shadow(0 0 6px currentColor);
+  }
+}
+
+@keyframes ivh-xmas-sway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes ivh-xmas-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes ivh-xmas-sparkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(12deg);
+  }
+}
+
+.ivh-xmas-bulb {
+  animation: ivh-xmas-twinkle 2.2s ease-in-out infinite;
+  transform-origin: center top;
+}
+
+.ivh-xmas-sway {
+  animation: ivh-xmas-sway 5.5s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.ivh-xmas-shimmer {
+  animation: ivh-xmas-shimmer 4.8s ease-in-out infinite;
+}
+
+.ivh-xmas-sparkle {
+  animation: ivh-xmas-sparkle 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ivh-xmas-bulb,
+  .ivh-xmas-sway,
+  .ivh-xmas-shimmer,
+  .ivh-xmas-sparkle {
+    animation: none !important;
+  }
+}
+/* === END SEASONAL: CHRISTMAS THEME === */
