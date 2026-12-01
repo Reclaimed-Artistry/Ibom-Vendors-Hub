@@ -89,6 +89,12 @@ export default async function VendorProductsPage({
         actions={<ButtonLink href="/vendor/products/new"><Plus className="size-4" /> {propertyAgency ? "Add property" : "Add product"}</ButtonLink>}
       />
 
+      {store.status === "suspended" || store.manual_suspension ? (
+        <Alert tone="warning" title="Suspended storefront — you can still edit or delete existing listings">
+          While your storefront is suspended{store.suspension_reason ? ` (${store.suspension_reason})` : ""}, you can edit descriptions, availability, or delete existing items below for admin review. Adding new listings is paused until your store is restored.
+        </Alert>
+      ) : null}
+
       {deleted ? (
         <Alert tone="success" title="Product deleted">
           The product and its images have been permanently removed from your storefront and the marketplace.

@@ -12,6 +12,7 @@ import {
   getCurrentUser,
   getVendorContext,
   setSessionCookie,
+  vendorRemediationLockMessage,
   vendorSuspensionMessage,
 } from "@/lib/auth";
 import { isUniqueViolation, systemDb, withActor, withSystem } from "@/lib/db";
@@ -77,9 +78,9 @@ function parseJsonField<T>(value: FormDataEntryValue | null, fallback: T): T {
 
 export async function saveProductAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
   const ctx = await getVendorContext();
-  const lockError = vendorSuspensionMessage(ctx);
-  if (lockError) return { error: lockError };
   const productId = String(formData.get("productId") ?? "") || null;
+  const lockError = productId ? vendorRemediationLockMessage(ctx) : vendorSuspensionMessage(ctx);
+  if (lockError) return { error: lockError };
   if (productId && !/^[0-9a-f-]{36}$/i.test(productId)) return { error: "Product not found." };
   // Older clients may omit the new field: retain the listing's category, not
   // the store's (possibly changed) primary category when editing.
@@ -369,11 +370,27 @@ export async function saveProductAction(_prev: VendorState, formData: FormData):
     revalidatePath(`/s/${ctx.store.slug}/products`);
     revalidatePath("/browse");
     revalidatePath("/");
+    revalidatePath(`/admin/vendors/${ctx.store.id}`);
+    if (ctx.isManuallySuspended && productId) {
+      await notifyAdmins({
+        storeId: ctx.store.id,
+        type: "store_remediation_update",
+        title: `Suspended store updated product: ${ctx.store.name}`,
+        body: `${ctx.store.name} updated “${data.name}” while suspended. Inspect and restore if compliant.`,
+        actionUrl: `/admin/vendors/${ctx.store.id}`,
+        dedupeKey: `suspended-product-edit:${ctx.store.id}:${savedId}:${Date.now()}`,
+      });
+    }
     const destination = `/vendor/products/${savedId}?saved=1`;
     // Hydrated editors acknowledge the committed save before doing a fresh GET.
     // Keep native 303 redirects for plain HTML forms and older clients.
     if (formData.get(PRODUCT_SAVE_NAVIGATION_FIELD) === "1") {
-      return { message: "Product saved.", redirectUrl: destination };
+      return {
+        message: ctx.isManuallySuspended
+          ? "Product updated. Our review team has been notified."
+          : "Product saved.",
+        redirectUrl: destination,
+      };
     }
     redirect(destination);
   } catch (error) {
@@ -384,7 +401,7 @@ export async function saveProductAction(_prev: VendorState, formData: FormData):
 
 export async function deleteProductAction(formData: FormData) {
   const ctx = await getVendorContext();
-  if (ctx.isSubscriptionExpired || ctx.isManuallySuspended) {
+  if (ctx.isSubscriptionExpired || ctx.store.status === "rejected") {
     redirect("/vendor/subscription?suspended=1");
   }
   const productId = String(formData.get("productId") ?? "").trim();
@@ -398,6 +415,17 @@ export async function deleteProductAction(formData: FormData) {
         actorRole: "vendor",
       })
     : null;
+
+  if (ctx.isManuallySuspended && deleted) {
+    await notifyAdmins({
+      storeId: ctx.store.id,
+      type: "store_remediation_update",
+      title: `Suspended store removed product: ${ctx.store.name}`,
+      body: `${ctx.store.name} deleted “${deleted.productName}” while suspended. Inspect and restore if compliant.`,
+      actionUrl: `/admin/vendors/${ctx.store.id}`,
+      dedupeKey: `suspended-product-delete:${ctx.store.id}:${productId}:${Date.now()}`,
+    });
+  }
 
   revalidateTag("announcements");
   revalidateTag("categories");
@@ -469,7 +497,7 @@ export async function deleteOwnStoreAction(_prev: VendorState, formData: FormDat
 
 export async function toggleProductAvailabilityAction(formData: FormData) {
   const ctx = await getVendorContext();
-  if (vendorSuspensionMessage(ctx)) redirect("/vendor/subscription?suspended=1");
+  if (vendorRemediationLockMessage(ctx)) redirect("/vendor/subscription?suspended=1");
   const productId = String(formData.get("productId") ?? "");
   const available = formData.get("available") === "true";
   await withActor({ id: ctx.user.id, role: "vendor", email: ctx.user.email }, async (db) => {
@@ -477,6 +505,7 @@ export async function toggleProductAvailabilityAction(formData: FormData) {
   });
   revalidatePath("/vendor/products");
   revalidatePath(`/s/${ctx.store.slug}`);
+  revalidatePath(`/admin/vendors/${ctx.store.id}`);
 }
 
 export async function createProductCategoryAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
@@ -512,7 +541,7 @@ export async function deleteProductCategoryAction(formData: FormData) {
 
 export async function saveStoreSettingsAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
   const ctx = await getVendorContext();
-  const lockError = vendorSuspensionMessage(ctx);
+  const lockError = vendorRemediationLockMessage(ctx);
   if (lockError) return { error: lockError };
   const parsed = storeSettingsSchema.safeParse({
     categorySlug: formData.has("categorySlug") ? formData.get("categorySlug") : ctx.category?.slug,
@@ -619,6 +648,18 @@ export async function saveStoreSettingsAction(_prev: VendorState, formData: Form
     return { error: message, ...(/categor/i.test(message) ? { fieldErrors: { categorySlug: message } } : {}) };
   }
 
+  if (ctx.isManuallySuspended) {
+    await notifyAdmins({
+      storeId: ctx.store.id,
+      type: "store_remediation_update",
+      title: `Suspended store updated profile: ${cleanTitle}`,
+      body: `${cleanTitle} updated its storefront details while suspended. Inspect changes and restore if compliant.`,
+      actionUrl: `/admin/vendors/${ctx.store.id}`,
+      dedupeKey: `suspended-store-edit:${ctx.store.id}:${Date.now()}`,
+    });
+  }
+
+  revalidatePath("/vendor");
   revalidatePath("/vendor/store");
   revalidatePath("/vendor/categories");
   revalidatePath(`/s/${ctx.store.slug}`, "layout");
@@ -626,12 +667,18 @@ export async function saveStoreSettingsAction(_prev: VendorState, formData: Form
   revalidatePath("/stores");
   revalidatePath("/sitemap.xml");
   revalidatePath("/");
-  return { message: "Store settings saved." };
+  revalidatePath("/admin/vendors");
+  revalidatePath(`/admin/vendors/${ctx.store.id}`);
+  return {
+    message: ctx.isManuallySuspended
+      ? "Store settings saved. Our review team has been notified to check your updates."
+      : "Store settings saved.",
+  };
 }
 
 export async function saveVendorKycAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
   const ctx = await getVendorContext();
-  if (ctx.isSubscriptionExpired || ctx.isManuallySuspended) {
+  if (ctx.isSubscriptionExpired) {
     return { error: vendorSuspensionMessage(ctx) ?? "Account suspended." };
   }
 
