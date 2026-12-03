@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Image from "next/image";
 import { CheckCircle2, ExternalLink, FileCheck2, FileText, Image as ImageIcon, ShieldAlert, XCircle } from "lucide-react";
 import { approveStoreDecisionAction, rejectStoreAction, type AdminState } from "@/app/actions/admin";
 import { proofOfResidenceLabel } from "@/lib/akwa-ibom";
@@ -134,10 +135,11 @@ export function KycDocumentReviewPanel({
               />
             ) : (
               <a href={snapshot.proofOfResidenceUrl} target="_blank" rel="noreferrer" className="block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src={snapshot.proofOfResidenceUrl}
                   alt="Uploaded Proof of Residence"
+                  width={600}
+                  height={800}
                   className="max-h-72 w-full rounded-lg border border-ink-200 bg-ink-50 object-contain"
                 />
               </a>
@@ -163,8 +165,7 @@ export function KycDocumentReviewPanel({
                     Full size ↗
                   </a>
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={snapshot.logoUrl} alt="Store logo" className="h-20 w-20 rounded-xl border border-ink-100 object-cover" />
+                <Image src={snapshot.logoUrl} alt="Store logo" width={80} height={80} className="h-20 w-20 rounded-xl border border-ink-100 object-cover" />
               </div>
             ) : null}
             {snapshot.coverUrl ? (
@@ -177,8 +178,7 @@ export function KycDocumentReviewPanel({
                     Full size ↗
                   </a>
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={snapshot.coverUrl} alt="Store cover" className="h-20 w-full rounded-xl border border-ink-100 object-cover" />
+                <Image src={snapshot.coverUrl} alt="Store cover" width={600} height={80} className="h-20 w-full rounded-xl border border-ink-100 object-cover" />
               </div>
             ) : null}
           </div>

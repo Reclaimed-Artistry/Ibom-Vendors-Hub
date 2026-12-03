@@ -28,3 +28,7 @@ next-env.d.ts
 .vercel
 *.tsbuildinfo
 public/uploads/
+
+# Cloudflare origin TLS material (generated on the server, never committed)
+caddy/origin.crt
+caddy/origin.key

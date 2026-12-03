@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Image from "next/image";
 import { BusinessCategoryFields } from "@/components/business-category-fields";
 import type { StoreCategory } from "@/lib/types";
 import { useFormStatus } from "react-dom";
@@ -118,12 +119,10 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
         {values.logoUrl || values.coverUrl ? (
           <div className="flex gap-3">
             {values.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={values.logoUrl} alt="Current logo" className="size-16 rounded-xl border border-ink-100 object-cover" />
+              <Image src={values.logoUrl} alt="Current logo" width={64} height={64} className="size-16 rounded-xl border border-ink-100 object-cover" />
             ) : null}
             {values.coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={values.coverUrl} alt="Current cover" className="h-16 w-40 rounded-xl border border-ink-100 object-cover" />
+              <Image src={values.coverUrl} alt="Current cover" width={160} height={64} className="h-16 w-40 rounded-xl border border-ink-100 object-cover" />
             ) : null}
           </div>
         ) : null}

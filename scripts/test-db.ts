@@ -30,6 +30,14 @@ async function main() {
     `select tablename from pg_tables where schemaname='public' and rowsecurity = false and tablename in ('stores','products','orders','payments','reviews')`,
   );
   check("tenant tables have RLS enabled", forced.length === 0, forced);
+  const openPublic = await systemDb.query<{ tablename: string }>(
+    `select tablename from pg_tables where schemaname = 'public' and not rowsecurity order by tablename`,
+  );
+  check(
+    "no public table is left without row-level security (Supabase advisor rls_disabled_in_public)",
+    openPublic.length === 0,
+    openPublic,
+  );
   const appRole = await systemDb.maybeOne<{ rolname: string }>(`select rolname from pg_roles where rolname = 'app_runtime'`);
   check("app_runtime role exists", Boolean(appRole));
 
@@ -323,6 +331,81 @@ async function main() {
     );
     await systemDb.execute(`delete from subscription_payments where id = $1`, [renewed.id]);
     void beforeHistoryCount;
+  }
+
+  /* Manual suspension keeps the storefront profile editable (remediation) --- */
+  console.log("\nManual suspension & storefront profile edits");
+  const profileProbe = await systemDb.maybeOne<{ id: string; owner_id: string; description: string | null }>(
+    `select id, owner_id, description from stores
+      where status = 'active' and manual_suspension = false
+      order by created_at limit 1`,
+  );
+  if (profileProbe) {
+    const probeOwner = await systemDb.one<{ email: string }>(
+      `select email from users where id = $1`,
+      [profileProbe.owner_id],
+    );
+    const probeActor = { id: profileProbe.owner_id, role: "vendor" as const, email: probeOwner.email };
+    const probeForeign = await systemDb.maybeOne<{ id: string }>(
+      `select id from stores where status = 'active' and id <> $1 limit 1`,
+      [profileProbe.id],
+    );
+    await systemDb.execute(
+      `update stores set manual_suspension = true, status = 'suspended',
+              suspension_reason = 'Profile edit probe suspension'
+        where id = $1`,
+      [profileProbe.id],
+    );
+    try {
+      const editedRows = await withActor(probeActor, (db) =>
+        db.execute(`update stores set description = $2 where id = $1`, [
+          profileProbe.id,
+          "Rewritten while suspended",
+        ]),
+      );
+      check(
+        "manually suspended vendor can update their own store profile",
+        editedRows === 1,
+        editedRows,
+      );
+
+      let recordGuarded = false;
+      try {
+        await withActor(probeActor, (db) =>
+          db.execute(`update stores set suspension_reason = null where id = $1`, [profileProbe.id]),
+        );
+      } catch {
+        recordGuarded = true;
+      }
+      check("suspended vendor cannot clear the suspension record", recordGuarded);
+
+      const foreignRows = probeForeign
+        ? await withActor(probeActor, (db) =>
+            db.execute(`update stores set tagline = 'should-not-write' where id = $1`, [probeForeign.id]),
+          )
+        : -1;
+      check("suspended vendor still cannot write to another store", foreignRows === 0, foreignRows);
+
+      const intact = await systemDb.maybeOne<{ suspension_reason: string | null; description: string | null }>(
+        `select suspension_reason, description from stores where id = $1`,
+        [profileProbe.id],
+      );
+      check(
+        "profile edit persisted while the suspension record stayed intact",
+        intact?.suspension_reason === "Profile edit probe suspension" &&
+          intact?.description === "Rewritten while suspended",
+        intact,
+      );
+    } finally {
+      await systemDb.execute(
+        `update stores set manual_suspension = false, status = 'active',
+                suspension_reason = null, description = $2
+          where id = $1`,
+        [profileProbe.id, profileProbe.description],
+      );
+    }
+  } else {
+    check("an active unsuspended store exists for the profile-edit probe", false);
   }
 
   /* 9. Akwa Ibom locality, Vendor KYC, Delivery PIN & Verified Reviews ----- */

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, formatMoney, initials } from "@/lib/utils";
 
@@ -95,6 +96,8 @@ export function StatusBadge({ status }: { status: string }) {
     in_production: { tone: "info", label: "In production" },
     production_completed: { tone: "info", label: "Production completed" },
     preparing: { tone: "info", label: "Preparing" },
+    ready_for_pickup: { tone: "info", label: "Ready" },
+    ready_for_dispatch: { tone: "info", label: "Ready" },
     processed: { tone: "success", label: "Processed" },
     dismissed: { tone: "neutral", label: "Dismissed" },
   };
@@ -219,7 +222,7 @@ export function StatCard({
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string | null; size?: number }) {
   if (src) {
     return (
-      <img
+      <Image
         src={src}
         alt={name}
         width={size}

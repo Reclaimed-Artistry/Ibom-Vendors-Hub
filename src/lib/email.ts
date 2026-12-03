@@ -238,8 +238,15 @@ function template(name: string, data: EmailData): RenderedEmail {
       return {
         subject: `Payment confirmed for ${data.orderReference ?? "your order"}`,
         heading: "Payment confirmed",
-        intro: `We have verified your payment of ${money(data.amount, data.currency)}. The vendor has been notified and will process your order shortly.`,
-        rows: [["Order", data.orderReference ?? ""]],
+        intro: `We have verified your payment of ${money(data.amount, data.currency)}. The vendor has been notified and will process your order shortly.${
+          data.deliveryPin
+            ? ` Your 6-digit delivery PIN is ${data.deliveryPin} — share it with the vendor only when you receive your order.`
+            : ""
+        }`,
+        rows: [
+          ["Order", data.orderReference ?? ""],
+          ...(data.deliveryPin ? [["Delivery PIN", String(data.deliveryPin)]] : []),
+        ] as Array<[string, string]>,
         cta: { label: "View order", href: trackLink },
       };
     case "order_accepted":
@@ -288,8 +295,12 @@ function template(name: string, data: EmailData): RenderedEmail {
     case "ready_for_pickup":
       return {
         subject: `Order ${data.orderReference} is ready`,
-        heading: "Ready for pickup",
-        intro: `Your order is ready. ${data.note ?? "Please come to the store to collect it."}`,
+        heading: "Your order is ready",
+        intro: `Your order from ${data.storeName ?? "the vendor"} is ready.${data.note ? ` ${data.note}` : " Please arrange collection or handover with the vendor."}`,
+        rows: [
+          ...(data.eta ? [["Ready time", String(data.eta)]] : []),
+          ...(data.pickupLocation ? [["Location", String(data.pickupLocation)]] : []),
+        ] as Array<[string, string]>,
         cta: { label: "Order details", href: trackLink },
       };
     case "order_dispatched":
@@ -307,8 +318,8 @@ function template(name: string, data: EmailData): RenderedEmail {
       return {
         subject: `Order ${data.orderReference} delivered`,
         heading: "Delivered — enjoy!",
-        intro: `Your order from ${data.storeName ?? "the vendor"} has been delivered. Thank you for shopping on Ibom Vendors Hub.`,
-        cta: { label: "Leave a review", href: trackLink },
+        intro: `Your order from ${data.storeName ?? "the vendor"} has been delivered. Please take a moment to leave a review — it helps other shoppers. Thank you for shopping on Ibom Vendors Hub.`,
+        cta: { label: "Leave a review", href: data.link ? String(data.link) : trackLink },
       };
     case "order_cancelled":
       return {

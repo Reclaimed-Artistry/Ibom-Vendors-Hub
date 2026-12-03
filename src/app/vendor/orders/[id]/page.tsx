@@ -1,58 +1,18 @@
-import { OrderTimingForm } from "@/components/order-timing-form";
-import { formatNigeriaTime } from "@/lib/order-timing";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Phone, Mail, Truck, Package, Clock, ExternalLink } from "lucide-react";
 import { requireActiveVendorContext } from "@/lib/auth";
-import { getOrderForActor } from "@/lib/orders";
+import { fulfilmentStage, getOrderForActor } from "@/lib/orders";
 import { storeBase } from "@/lib/storefront-base";
 import { workflowFor, workflowLabel } from "@/lib/storefront";
 import { formatMoney, formatDateTime, titleCase } from "@/lib/utils";
-import { Alert, Badge, Card, CardHeader, Field, PageHeader, StatusBadge } from "@/components/ui";
+import { Alert, Badge, Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
 import { OrderTimeline } from "@/components/order-timeline";
-import { OrderUpdateForm } from "@/components/vendor-forms";
+import { OrderFulfilmentFlow } from "@/components/vendor-forms";
 
 export const metadata: Metadata = { title: "Order detail · Vendor dashboard" };
-
-function availableActions(status: string, paid: boolean): Array<{ key: string; label: string }> {
-  if (["cancelled", "rejected", "refunded"].includes(status)) return [];
-  const actions: Array<{ key: string; label: string }> = [];
-  if (["placed", "payment_confirmed", "pending"].includes(status)) {
-    if (paid) actions.push({ key: "accept", label: "Accept order" });
-    actions.push({ key: "reject", label: "Reject order" });
-    return actions;
-  }
-  if (status === "accepted") {
-    actions.push({ key: "preparing", label: "Start preparing" });
-    actions.push({ key: "production_start", label: "Start production" });
-    actions.push({ key: "dispatch", label: "Mark dispatched" });
-    actions.push({ key: "cancel", label: "Cancel order" });
-    return actions;
-  }
-  if (["preparing", "in_production", "awaiting_production"].includes(status)) {
-    actions.push({ key: "production_complete", label: "Production complete" });
-    actions.push({ key: "ready", label: "Ready for pickup / dispatch" });
-    actions.push({ key: "dispatch", label: "Mark dispatched" });
-    actions.push({ key: "progress", label: "Update progress only" });
-    actions.push({ key: "cancel", label: "Cancel order" });
-    return actions;
-  }
-  if (["production_completed", "ready_for_dispatch", "ready_for_pickup"].includes(status)) {
-    actions.push({ key: "dispatch", label: "Mark dispatched" });
-    actions.push({ key: "complete", label: "Verify Delivery PIN & complete" });
-    return actions;
-  }
-  if (status === "dispatched") {
-    actions.push({ key: "complete", label: "Verify Delivery PIN & complete" });
-    return actions;
-  }
-  if (status === "delivered" || status === "in_service") {
-    actions.push({ key: "complete", label: "Verify Delivery PIN & complete" });
-    return actions;
-  }
-  return actions;
-}
 
 export default async function VendorOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,8 +21,8 @@ export default async function VendorOrderDetailPage({ params }: { params: Promis
   if (!detail || !detail.isOwner) notFound();
   const { order, items, history, tracking, category } = detail;
   const base = await storeBase(ctx.store.slug);
-  const actions = availableActions(order.status, order.payment_status === "paid");
   const workflow = workflowFor(category);
+  const stage = fulfilmentStage(order.status, workflow);
 
   return (
     <div className="space-y-4">
@@ -110,9 +70,11 @@ export default async function VendorOrderDetailPage({ params }: { params: Promis
                       <td className="max-w-[300px]">
                         <div className="flex items-start gap-3">
                           {item.product_images?.[0] ? (
-                            <img
+                            <Image
                               src={item.product_images[0].url}
                               alt={item.product_images[0].alt ?? item.name}
+                              width={48}
+                              height={48}
                               className="size-12 rounded-lg object-cover bg-ink-100"
                               loading="lazy"
                             />
@@ -230,44 +192,40 @@ export default async function VendorOrderDetailPage({ params }: { params: Promis
             </div>
           </Card>
 
-          {["delivery", "pickup"].includes(order.fulfilment_type) ? <Card>
-            <CardHeader title={order.fulfilment_type === "pickup" ? "Customer pickup time" : "Customer arrival estimate"} description="Share the expected date and time with the customer by notification and email." />
-            <div className="card-pad space-y-3">
-              {order.fulfilment_expected_at ? <p className="text-sm font-semibold text-brand-800">Shared time: {formatNigeriaTime(order.fulfilment_expected_at)}</p> : null}
-              {!["cancelled", "rejected", "completed", "delivered", "refunded"].includes(order.status) ? <OrderTimingForm orderId={order.id} pickup={order.fulfilment_type === "pickup"} expectedAt={order.fulfilment_expected_at} note={order.fulfilment_timing_note} /> : <p className="text-sm text-ink-500">This order is closed.</p>}
-            </div>
-          </Card> : null}
-
-          {actions.length > 0 ? (
-            <Card>
-              <CardHeader title="Fulfilment" description={`Current stage: ${workflowLabel(category, order.status)}`} />
-              <div className="card-pad space-y-3">
-                <OrderUpdateForm orderId={order.id} actions={actions}>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Dispatch ETA" htmlFor={`dispatchEta-${order.id}`}>
-                      <input id={`dispatchEta-${order.id}`} name="dispatchEta" type="date" className="input" />
-                    </Field>
-                    <Field label="Delivery ETA" htmlFor={`deliveryEta-${order.id}`}>
-                      <input id={`deliveryEta-${order.id}`} name="deliveryEta" type="date" className="input" />
-                    </Field>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Carrier" htmlFor={`carrier-${order.id}`}>
-                      <input id={`carrier-${order.id}`} name="trackingCarrier" className="input" placeholder="e.g. GIG Logistics" />
-                    </Field>
-                    <Field label="Tracking number" htmlFor={`tracking-${order.id}`}>
-                      <input id={`tracking-${order.id}`} name="trackingNumber" className="input" />
-                    </Field>
-                  </div>
-                  <Field label="Production progress (%)" htmlFor={`progress-${order.id}`}>
-                    <input id={`progress-${order.id}`} name="productionProgress" type="number" min="0" max="100" step="5" className="input" placeholder={String(order.production_progress ?? 0)} />
-                  </Field>
-                </OrderUpdateForm>
-              </div>
-            </Card>
-          ) : (
+          {stage === "closed" ? (
             <Card className="card-pad">
               <p className="text-sm text-ink-500">This order has no further fulfilment steps.</p>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader
+                title={
+                  stage === "accept"
+                    ? "Accept or reject"
+                    : stage === "prepare"
+                      ? "Is the product ready?"
+                      : "Hand over & verify PIN"
+                }
+                description={
+                  stage === "accept"
+                    ? "Confirm you can fulfil this paid order."
+                    : stage === "prepare"
+                      ? `Current stage: ${workflowLabel(category, order.status)} · Tell the customer what happens next.`
+                      : "Enter the customer's 6-digit PIN to complete the order and release your payout."
+                }
+              />
+              <div className="card-pad">
+                <OrderFulfilmentFlow
+                  orderId={order.id}
+                  stage={stage}
+                  paid={order.payment_status === "paid"}
+                  fulfilmentType={order.fulfilment_type}
+                  defaultLocation={
+                    order.pickup_location ??
+                    [order.store_address, order.store_city].filter(Boolean).join(", ")
+                  }
+                />
+              </div>
             </Card>
           )}
 

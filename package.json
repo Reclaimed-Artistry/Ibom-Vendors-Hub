@@ -27,6 +27,8 @@
     "test:categories": "tsx scripts/test-product-guide.ts && tsx scripts/test-expanded-categories.ts && npm run test:multi-categories && tsx scripts/test-household-products.ts",
     "test:multi-categories": "tsx scripts/test-category-migration.ts && tsx scripts/test-multi-categories.ts && tsx scripts/test-category-forms.tsx",
     "test:multi-categories:http": "tsx scripts/test-multi-categories-http.ts",
+    "test:fulfilment": "tsx scripts/test-fulfilment-flow.ts",
+    "test:fulfilment:http": "tsx scripts/test-fulfilment-http.ts",
     "test": "npm run typecheck && npm run test:db",
     "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && next build",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
@@ -48,6 +50,7 @@
     "postgres": "^4.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

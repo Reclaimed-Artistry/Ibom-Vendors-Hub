@@ -173,6 +173,9 @@ register claims the first storefront.
   test transactions and are verified server-side. Switch the keys to live and re-check
   before taking real money.
 
+> **Hosting without Vercel?** The full Docker + Caddy + Cloudflare + GitHub
+> Actions setup lives in [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md).
+
 ### Deploying to Vercel
 
 The project builds with `npm run vercel-build`, which applies `supabase/migrations/*.sql`,

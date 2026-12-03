@@ -1,0 +1,26 @@
+# Replaces Vercel's cron (vercel.json) after cutover — same schedule: daily 06:00 UTC.
+# Secret required: CRON_SECRET (same value the app validates). Until it exists
+# the workflow passes as a friendly no-op.
+name: Daily cron (subscriptions)
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  subscriptions:
+    runs-on: ubuntu-latest
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Run subscription expiry job
+        if: env.CRON_SECRET != ''
+        run: |
+          curl --fail-with-body -sS -X GET \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.ibomvendorshub.com/api/cron/subscriptions"
+
+      - name: Not configured yet
+        if: env.CRON_SECRET == ''
+        run: echo "::notice::CRON_SECRET is not set yet — skipping (see docs/SELF-HOSTING.md)."

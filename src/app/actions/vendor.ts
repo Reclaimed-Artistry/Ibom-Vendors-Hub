@@ -541,6 +541,11 @@ export async function deleteProductCategoryAction(formData: FormData) {
 
 export async function saveStoreSettingsAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
   const ctx = await getVendorContext();
+  // Manually suspended vendors must stay able to edit their storefront profile:
+  // suspension reasons routinely require a content update (e.g. rewriting an
+  // explicit business description) before an admin can restore the store, so
+  // locking this form would dead-lock the remediation flow. Expired
+  // subscriptions and rejected applications remain locked as before.
   const lockError = vendorRemediationLockMessage(ctx);
   if (lockError) return { error: lockError };
   const parsed = storeSettingsSchema.safeParse({
@@ -769,6 +774,7 @@ export async function vendorOrderAction(_prev: VendorState, formData: FormData):
       dispatchRiderName: String(formData.get("dispatchRiderName") ?? "") || undefined,
       dispatchRiderPhone: String(formData.get("dispatchRiderPhone") ?? "") || undefined,
       deliveryPin: String(formData.get("deliveryPin") ?? "") || undefined,
+      pickupLocation: formData.has("pickupLocation") ? String(formData.get("pickupLocation") ?? "") : undefined,
     });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Order could not be updated" };
