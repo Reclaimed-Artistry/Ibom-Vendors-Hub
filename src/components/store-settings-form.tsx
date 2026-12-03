@@ -63,7 +63,23 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
 
   const [categorySlug, setCategorySlug] = useState(values.categorySlug);
   const [selected, setSelected] = useState(values.categorySlugs);
+  const [name, setName] = useState(values.name);
+  const [tagline, setTagline] = useState(values.tagline);
+  const [description, setDescription] = useState(values.description);
+  const [email, setEmail] = useState(values.email);
+  const [phone, setPhone] = useState(values.phone);
+  const [whatsapp, setWhatsapp] = useState(values.whatsapp);
+  const [website, setWebsite] = useState(values.website);
+  const [address, setAddress] = useState(values.address);
   const [currentCity, setCurrentCity] = useState(values.city || "Uyo");
+  const [acceptsOrders, setAcceptsOrders] = useState(values.acceptsOrders);
+  const [acceptsDelivery, setAcceptsDelivery] = useState(values.acceptsDelivery);
+  const [acceptsPickup, setAcceptsPickup] = useState(values.acceptsPickup);
+  const [deliveryFee, setDeliveryFee] = useState(values.deliveryFee);
+  const [deliveryFeeOutside, setDeliveryFeeOutside] = useState(values.deliveryFeeOutside);
+  const [minimumOrder, setMinimumOrder] = useState(values.minimumOrder);
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState(values.prepTimeMinutes);
+  const [deliveryAreas, setDeliveryAreas] = useState(values.deliveryAreas);
   const cityOptions = AKWA_IBOM_LGAS.includes(currentCity as (typeof AKWA_IBOM_LGAS)[number])
     ? AKWA_IBOM_LGAS
     : ([currentCity, ...AKWA_IBOM_LGAS] as const);
@@ -83,14 +99,14 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name" htmlFor="store-name" required error={state.fieldErrors?.name}>
-            <input id="store-name" name="name" className="input" defaultValue={values.name} required maxLength={120} />
+            <input id="store-name" name="name" className="input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
           </Field>
           <Field label="Short tagline" htmlFor="store-tagline" hint="One crisp line under your name." error={state.fieldErrors?.tagline}>
-            <input id="store-tagline" name="tagline" className="input" defaultValue={values.tagline} maxLength={160} placeholder="Fresh bakes from Uyo every morning" />
+            <input id="store-tagline" name="tagline" className="input" value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={160} placeholder="Fresh bakes from Uyo every morning" />
           </Field>
         </div>
         <Field label="About your business" htmlFor="store-description" error={state.fieldErrors?.description}>
-          <textarea id="store-description" name="description" rows={4} className="textarea" defaultValue={values.description} />
+          <textarea id="store-description" name="description" rows={4} className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Logo (square works best)" htmlFor="logoFile">
@@ -129,16 +145,16 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Public email" htmlFor="store-email" error={state.fieldErrors?.email}>
-            <input id="store-email" name="email" type="email" className="input" defaultValue={values.email} />
+            <input id="store-email" name="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Phone" htmlFor="store-phone" error={state.fieldErrors?.phone}>
-            <input id="store-phone" name="phone" className="input" defaultValue={values.phone} placeholder="+234 800 000 0000" />
+            <input id="store-phone" name="phone" className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+234 800 000 0000" />
           </Field>
           <Field label="WhatsApp number" htmlFor="store-whatsapp" error={state.fieldErrors?.whatsapp}>
-            <input id="store-whatsapp" name="whatsapp" className="input" defaultValue={values.whatsapp} placeholder="+234 800 000 0000" />
+            <input id="store-whatsapp" name="whatsapp" className="input" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+234 800 000 0000" />
           </Field>
           <Field label="Website or social link" htmlFor="store-website" error={state.fieldErrors?.website}>
-            <input id="store-website" name="website" className="input" defaultValue={values.website} placeholder="https://instagram.com/yourstore" />
+            <input id="store-website" name="website" className="input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://instagram.com/yourstore" />
           </Field>
         </div>
         <Field
@@ -148,7 +164,7 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
           error={state.fieldErrors?.address}
           hint="Shown to customers when they choose 'Pick up from vendor's location'"
         >
-          <input id="store-address" name="address" className="input" defaultValue={values.address} required />
+          <input id="store-address" name="address" className="input" value={address} onChange={(e) => setAddress(e.target.value)} required />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="LGA / Town in Akwa Ibom" htmlFor="store-city" required error={state.fieldErrors?.city}>
@@ -177,34 +193,34 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex items-start gap-2.5 rounded-xl border border-ink-200 p-3 text-sm">
-            <input type="checkbox" name="acceptsOrders" defaultChecked={values.acceptsOrders} className="mt-1 size-4 rounded border-ink-300" />
+            <input type="checkbox" name="acceptsOrders" checked={acceptsOrders} onChange={(e) => setAcceptsOrders(e.target.checked)} className="mt-1 size-4 rounded border-ink-300" />
             <span><span className="block font-medium text-ink-900">Accept online orders</span><span className="text-xs text-ink-500">Turn off to pause checkout temporarily.</span></span>
           </label>
           <label className="flex items-start gap-2.5 rounded-xl border border-ink-200 p-3 text-sm">
-            <input type="checkbox" name="acceptsDelivery" defaultChecked={values.acceptsDelivery} className="mt-1 size-4 rounded border-ink-300" />
+            <input type="checkbox" name="acceptsDelivery" checked={acceptsDelivery} onChange={(e) => setAcceptsDelivery(e.target.checked)} className="mt-1 size-4 rounded border-ink-300" />
             <span><span className="block font-medium text-ink-900">Offer dispatch delivery</span><span className="text-xs text-ink-500">Dispatch fee added at checkout.</span></span>
           </label>
           <label className="flex items-start gap-2.5 rounded-xl border border-ink-200 p-3 text-sm">
-            <input type="checkbox" name="acceptsPickup" defaultChecked={values.acceptsPickup} className="mt-1 size-4 rounded border-ink-300" />
+            <input type="checkbox" name="acceptsPickup" checked={acceptsPickup} onChange={(e) => setAcceptsPickup(e.target.checked)} className="mt-1 size-4 rounded border-ink-300" />
             <span><span className="block font-medium text-ink-900">Customer pickup at store</span><span className="text-xs text-ink-500">Free pickup at your Akwa Ibom address.</span></span>
           </label>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={`Within ${currentCity} · fallback (₦)`} htmlFor="store-delivery-fee">
-            <input id="store-delivery-fee" name="deliveryFee" type="number" min="0" step="0.01" className="input" defaultValue={values.deliveryFee} />
+            <input id="store-delivery-fee" name="deliveryFee" type="number" min="0" step="0.01" className="input" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} />
           </Field>
           <Field label={`Outside ${currentCity} · fallback (₦)`} htmlFor="store-delivery-outside" hint="Used once for products without an outside-LGA fee. Blank uses your within-LGA fallback.">
-            <input id="store-delivery-outside" name="deliveryFeeOutside" type="number" min="0" max="1000000" step="0.01" className="input" defaultValue={values.deliveryFeeOutside} />
+            <input id="store-delivery-outside" name="deliveryFeeOutside" type="number" min="0" max="1000000" step="0.01" className="input" value={deliveryFeeOutside} onChange={(e) => setDeliveryFeeOutside(e.target.value)} />
           </Field>
           <Field label="Minimum order (₦)" htmlFor="store-minimum">
-            <input id="store-minimum" name="minimumOrder" type="number" min="0" step="0.01" className="input" defaultValue={values.minimumOrder} />
+            <input id="store-minimum" name="minimumOrder" type="number" min="0" step="0.01" className="input" value={minimumOrder} onChange={(e) => setMinimumOrder(e.target.value)} />
           </Field>
           <Field label="Typical prep time (mins)" htmlFor="store-prep">
-            <input id="store-prep" name="prepTimeMinutes" type="number" min="0" className="input" defaultValue={values.prepTimeMinutes} />
+            <input id="store-prep" name="prepTimeMinutes" type="number" min="0" className="input" value={prepTimeMinutes} onChange={(e) => setPrepTimeMinutes(e.target.value)} />
           </Field>
         </div>
         <Field label="Dispatch coverage areas in Akwa Ibom" htmlFor="store-areas" hint="Comma separated, e.g. Uyo, Ikot Ekpene, Eket, Abak, Oron.">
-          <input id="store-areas" name="deliveryAreas" className="input" defaultValue={values.deliveryAreas} />
+          <input id="store-areas" name="deliveryAreas" className="input" value={deliveryAreas} onChange={(e) => setDeliveryAreas(e.target.value)} />
         </Field>
       </section>
 
@@ -229,6 +245,9 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
           })}
         </div>
       </section>
+
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
 
       <div className="flex justify-end">
         <SubmitButton className="btn-primary" pendingLabel="Saving…">Save changes</SubmitButton>

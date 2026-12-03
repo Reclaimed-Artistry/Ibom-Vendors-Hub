@@ -202,10 +202,111 @@ async function main() {
     assert((await http("/vendor/orders/export",cookie)).text.includes("Reference"));
     console.log("PASS: real booking actions use listing category, block forged enquiry/property requests, preserve clothing carts and render multi-category discovery");
     // Exercise aggregate category SQL in admin pages as well.
-    const admin=await systemDb.one<{id:string;email:string;full_name:string}>(`select id,email,full_name from users where role in ('admin','super_admin') limit 1`);
+    const admin=await systemDb.one<{id:string;email:string;full_name:string}>(`select id,email,full_name from users where role in ('admin','super_admin') and status='active' limit 1`);
     const adminCookie=`ivh_session_shared=${await createSessionToken({sub:admin.id,email:admin.email,role:"admin",name:admin.full_name})}`;
     for(const path of ["/admin","/admin/vendors",`/admin/vendors/${storeId}`,"/admin/messages","/admin/categories"])assert.equal((await http(path,adminCookie)).status,200,path);
     console.log("PASS: admin category counts and vendor category summaries render successfully");
+
+    // Suspended-vendor compliance remediation:
+    // Manually suspended stores can update storefront profile details and edit/delete
+    // existing listings for review, while new listings, media API uploads, and
+    // expired-subscription edits stay blocked.
+    await systemDb.execute(
+      `update stores set status='suspended', manual_suspension=true, suspension_reason='AdSense explicit copy compliance' where id=$1`,
+      [storeId],
+    );
+    const suspendedStorePage = await http("/vendor/store", cookie);
+    assert.equal(suspendedStorePage.status, 200);
+    assert(suspendedStorePage.text.includes("updates allowed for review"));
+    assert(suspendedStorePage.text.includes("AdSense explicit copy compliance"));
+
+    const suspendedStoreForm = form(suspendedStorePage.text, "categorySlug");
+    suspendedStoreForm.set("tagline", "Clean compliant wellness tagline");
+    suspendedStoreForm.set("description", "Clean compliant herbal wellness storefront description");
+    const storeSaveResponse = await http("/vendor/store", cookie, suspendedStoreForm);
+    assert.equal(storeSaveResponse.status, 200);
+    const saveDom = new JSDOM(storeSaveResponse.text);
+    const saveAlerts = [...saveDom.window.document.querySelectorAll('[role="alert"], .text-red-600, .border-emerald-200, .border-red-200, .border-amber-200')].map(el => el.textContent?.trim());
+    saveDom.window.close();
+    assert(
+      storeSaveResponse.text.includes("Our review team has been notified to check your updates."),
+      `Unexpected /vendor/store alerts: ${JSON.stringify(saveAlerts)}`,
+    );
+    const remediatedStore = await systemDb.one<{ tagline: string | null; description: string | null }>(
+      `select tagline, description from stores where id=$1`,
+      [storeId],
+    );
+    assert.equal(remediatedStore.tagline, "Clean compliant wellness tagline");
+    assert.equal(remediatedStore.description, "Clean compliant herbal wellness storefront description");
+    assert(
+      (await systemDb.one<{ n: number }>(
+        `select count(*)::int n from notifications where user_id=$1 and type='store_remediation_update' and action_url=$2`,
+        [admin.id, `/admin/vendors/${storeId}`],
+      )).n >= 1,
+      "admin notified when suspended store updates profile",
+    );
+
+    // New product creation still blocked (403), existing product edit succeeds (200).
+    assert.equal((await http("/api/vendor-products", cookie, apiFields)).status, 403);
+    const suspendedEditRes = await http("/api/vendor-products", cookie, [
+      ...apiFields.map(([k, v]): [string, string] => [k, k === "description" ? "Clean compliant product description" : v]),
+      ["productId", apiProduct.id],
+    ]);
+    assert.equal(suspendedEditRes.status, 200, suspendedEditRes.text);
+    assert.equal(
+      (await systemDb.one<{ description: string }>(`select description from products where id=$1`, [apiProduct.id])).description,
+      "Clean compliant product description",
+    );
+
+    // Upload route blocks product uploads during manual suspension, allows branding/KYC past auth gate.
+    const uploadBlocked = new FormData();
+    uploadBlocked.set("folder", "products");
+    uploadBlocked.set("file", new File(["bad"], "bad.txt", { type: "text/plain" }));
+    assert.equal((await http("/api/upload", cookie, uploadBlocked)).status, 403);
+    const uploadBranding = new FormData();
+    uploadBranding.set("folder", "branding");
+    uploadBranding.set("file", new File(["bad"], "bad.txt", { type: "text/plain" }));
+    assert.equal((await http("/api/upload", cookie, uploadBranding)).status, 400);
+
+    // Admin detail page displays both updated tagline and product description summary.
+    const adminVendorDetail = await http(`/admin/vendors/${storeId}`, adminCookie);
+    assert.equal(adminVendorDetail.status, 200);
+    assert(adminVendorDetail.text.includes("Clean compliant wellness tagline"));
+    assert(adminVendorDetail.text.includes("Clean compliant product description"));
+
+    // Deleting a non-compliant listing while manually suspended succeeds.
+    const editProductsPage = await http(`/vendor/products/${apiProduct.id}`, cookie);
+    assert.equal(editProductsPage.status, 200);
+    const deleteForm = form(editProductsPage.text, "redirectTo");
+    const deletedRes = await http(`/vendor/products/${apiProduct.id}`, cookie, deleteForm);
+    assert.equal(deletedRes.status, 303);
+    assert.equal((await systemDb.one<{ n: number }>(`select count(*)::int n from products where id=$1`, [apiProduct.id])).n, 0);
+
+    // Rejected and expired storefronts remain blocked at both app and RLS layers.
+    await systemDb.execute(
+      `update stores set status='rejected', manual_suspension=false, suspension_reason=null where id=$1`,
+      [storeId],
+    );
+    const rejectedStoreForm = form(suspendedStorePage.text, "categorySlug");
+    rejectedStoreForm.set("description", "Should not overwrite when rejected");
+    const rejectedRes = await http("/vendor/store", cookie, rejectedStoreForm);
+    assert.equal(rejectedRes.status, 200);
+    assert(rejectedRes.text.includes("Your store application was not approved."));
+    assert.equal(
+      (await systemDb.one<{ description: string | null }>(`select description from stores where id=$1`, [storeId])).description,
+      "Clean compliant herbal wellness storefront description",
+    );
+    assert.equal((await http("/api/vendor-products", cookie, [...apiFields, ["productId", clothes.id]])).status, 403);
+    assert.equal((await systemDb.one<{ ok: boolean }>(`select store_can_remediate($1) as ok`, [storeId])).ok, false);
+
+    await systemDb.execute(`update stores set status='expired' where id=$1`, [storeId]);
+    assert.equal((await systemDb.one<{ ok: boolean }>(`select store_can_remediate($1) as ok`, [storeId])).ok, false);
+
+    await systemDb.execute(
+      `update stores set status='active', manual_suspension=false, suspension_reason=null where id=$1`,
+      [storeId],
+    );
+    console.log("PASS: manually suspended store remediation works while new creation, rejected, and expired stores stay locked");
   } finally {
     await withSystem(async db=>{
       await db.execute(`delete from stores where id=any($1::uuid[])`,[[storeId,otherStoreId]]);

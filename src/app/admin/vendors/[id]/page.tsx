@@ -81,8 +81,8 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
       `select id, reference, total, status, payment_status, created_at from orders where store_id = $1 order by created_at desc limit 6`,
       [store.id],
     ),
-    systemDb.query<{ id: string; name: string; price: number; is_available: boolean }>(
-      `select id, name, price, is_available from products where store_id = $1 order by created_at desc limit 24`,
+    systemDb.query<{ id: string; name: string; price: number; is_available: boolean; short_description: string | null; description: string | null }>(
+      `select id, name, price, is_available, short_description, description from products where store_id = $1 order by created_at desc limit 24`,
       [store.id],
     ),
     systemDb.query<{ id: string; action: string; description: string | null; created_at: string; actor_role: string }>(
@@ -170,6 +170,11 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
               <p className="text-ink-500">Category: <span className="font-medium text-ink-800">{store.category_name ?? "—"}</span></p>
               <p className="text-ink-500">Visibility: <span className="font-medium text-ink-800">{store.visibility}</span></p>
             </div>
+            {store.tagline ? (
+              <p className="card-pad pt-0 pb-2 text-xs text-ink-500">
+                <span className="font-semibold text-ink-700">Tagline:</span> {store.tagline}
+              </p>
+            ) : null}
             {store.description ? <p className="card-pad pt-0 text-sm text-ink-600">{store.description}</p> : null}
             {store.suspension_reason ? <p className="mx-5 mb-4 rounded-lg bg-red-50 p-2 text-sm text-red-800">Suspended: {store.suspension_reason}</p> : null}
             {store.rejection_reason ? <p className="mx-5 mb-4 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Rejected: {store.rejection_reason}</p> : null}
@@ -304,8 +309,15 @@ export default async function AdminVendorDetailPage({ params }: { params: Promis
               <ul className="divide-y divide-ink-100">
                 {products.length === 0 ? <li className="px-5 py-3 text-sm text-ink-500">No products yet.</li> : null}
                 {products.map((product) => (
-                  <li key={product.id} className="flex items-center justify-between gap-2 px-5 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate text-ink-800">{product.name}</span>
+                  <li key={product.id} className="flex items-start justify-between gap-2 px-5 py-2.5 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-ink-800">{product.name}</p>
+                      {(product.short_description || product.description) ? (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-ink-500">
+                          {product.short_description || product.description}
+                        </p>
+                      ) : null}
+                    </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="text-xs text-ink-500">{formatMoney(Number(product.price))}</span>
                       <form action={adminDeleteProductAction}>

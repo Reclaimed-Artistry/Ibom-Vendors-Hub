@@ -19,7 +19,13 @@ export async function POST(request: Request) {
   let targetFolder = rawFolder;
   if (user.role === "vendor") {
     const ctx = await getVendorContext();
-    if (ctx.isSubscriptionExpired || ctx.isManuallySuspended) {
+    if (ctx.isSubscriptionExpired) {
+      return NextResponse.json(
+        { error: vendorSuspensionMessage(ctx) ?? "Account suspended." },
+        { status: 403 },
+      );
+    }
+    if (ctx.isManuallySuspended && rawFolder !== "vendor-kyc" && rawFolder !== "branding") {
       return NextResponse.json(
         { error: vendorSuspensionMessage(ctx) ?? "Account suspended." },
         { status: 403 },
