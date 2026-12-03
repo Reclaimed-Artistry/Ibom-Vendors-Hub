@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/email";
 import { notify, notifyAdmins } from "@/lib/notifications";
 import { logActivity } from "@/lib/audit";
 import { getVendorContext, vendorSuspensionMessage } from "@/lib/auth";
+import { formatNigeriaTime, parseOrderTiming } from "@/lib/order-timing";
 import type { CheckoutInput } from "@/lib/validation";
 import type { Order, OrderItem, ProductImage, Store, StoreCategory } from "@/lib/types";
 import { workflowFor, workflowLabel } from "@/lib/storefront";
@@ -743,6 +744,26 @@ type ActionKey =
   | "eta"
   | "tracking";
 
+/**
+ * Simplified fulfilment journey stage for the vendor order card:
+ * accept/reject → "Is the product ready?" (share date/time + location, or an
+ * expected ready date) → verify the customer's 6-digit PIN → closed.
+ */
+export function fulfilmentStage(
+  status: string,
+  workflow: Array<{ key: string }>,
+): "accept" | "prepare" | "verify" | "closed" {
+  if (["placed", "awaiting_payment", "payment_confirmed"].includes(status)) return "accept";
+  if (["cancelled", "rejected", "refunded", "completed", "expired"].includes(status)) return "closed";
+  const keys = workflow.map((stage) => stage.key);
+  const readyTarget =
+    ["ready_for_pickup", "ready_for_dispatch", "production_completed"].find((key) =>
+      keys.includes(key),
+    ) ?? "ready_for_pickup";
+  if ([readyTarget, "dispatched", "delivered"].includes(status)) return "verify";
+  return "prepare";
+}
+
 function isAfter(workflow: Array<{ key: string }>, current: string, target: string) {
   const keys = workflow.map((stage) => stage.key);
   const currentIndex = keys.indexOf(current);
@@ -765,6 +786,7 @@ export async function updateOrderByVendor(input: {
   dispatchRiderName?: string;
   dispatchRiderPhone?: string;
   deliveryPin?: string;
+  pickupLocation?: string;
 }) {
   const ctx = await getVendorContext();
   const lockError = vendorSuspensionMessage(ctx);
@@ -789,8 +811,9 @@ export async function updateOrderByVendor(input: {
     production_complete: "production_completed_at",
     ready: "ready_at",
     dispatch: "dispatched_at",
-    deliver: "delivered_at",
-    complete: "completed_at",
+    // deliver/complete set delivered_at + completed_at together in the
+    // coalesce block below; assigning them here too would duplicate the
+    // column in one UPDATE ("multiple assignments to same column").
     cancel: "cancelled_at",
   };
 
@@ -858,6 +881,11 @@ export async function updateOrderByVendor(input: {
     }
   }
 
+  // Simplified fulfilment: "ready" carries a Nigeria date-time (datetime-local),
+  // the "not yet" eta action carries a plain expected-ready date.
+  const readyIso = input.action === "ready" && input.eta ? parseOrderTiming(input.eta) : null;
+  const etaDate = input.eta ? input.eta.split("T")[0] : null;
+
   const updates: string[] = [];
   const params: unknown[] = [input.orderId];
 
@@ -875,9 +903,25 @@ export async function updateOrderByVendor(input: {
     params.push(input.note ?? "Cancelled by vendor");
     updates.push(`cancellation_reason = $${params.length}`);
   }
-  if (input.eta) {
-    params.push(input.eta);
+  if (etaDate) {
+    params.push(etaDate);
     updates.push(`estimated_completion_date = $${params.length}`);
+  }
+  if (readyIso) {
+    params.push(readyIso);
+    updates.push(`fulfilment_expected_at = $${params.length}`);
+  }
+  if (input.action === "eta" && etaDate) {
+    params.push(`${etaDate}T12:00:00+01:00`);
+    updates.push(`fulfilment_expected_at = $${params.length}`);
+  }
+  if ((input.action === "ready" || input.action === "eta") && input.note) {
+    params.push(input.note);
+    updates.push(`fulfilment_timing_note = $${params.length}`);
+  }
+  if (input.action === "ready" && input.pickupLocation !== undefined) {
+    params.push(input.pickupLocation.trim() || null);
+    updates.push(`pickup_location = $${params.length}`);
   }
   if (input.dispatchEta) {
     params.push(input.dispatchEta);
@@ -1020,22 +1064,41 @@ export async function updateOrderByVendor(input: {
 
   // Emails
   const emailFor: Partial<Record<string, { template: string; data: Record<string, unknown> }>> = {
-    accepted: {
+    accept: {
       template: "order_accepted",
       data: { eta: order.estimated_completion_date ?? input.eta ?? "To be confirmed" },
     },
-    rejected: { template: "order_rejected", data: { reason: input.note ?? order.rejection_reason ?? "" } },
+    reject: { template: "order_rejected", data: { reason: input.note ?? order.rejection_reason ?? "" } },
     preparing: { template: "order_preparing", data: { eta: input.eta ?? "" } },
     production_start: { template: "production_started", data: { eta: input.eta ?? "" } },
     production_complete: { template: "production_completed", data: { eta: input.dispatchEta ?? "" } },
-    ready: { template: "ready_for_pickup", data: { note: input.note ?? "" } },
+    ready: {
+      template: "ready_for_pickup",
+      data: {
+        note: input.note ?? "",
+        eta: readyIso ? formatNigeriaTime(readyIso) : "",
+        pickupLocation:
+          (input.pickupLocation !== undefined ? input.pickupLocation.trim() : order.pickup_location) ?? "",
+      },
+    },
     dispatch: {
       template: "order_dispatched",
       data: { eta: input.deliveryEta ?? "", note: input.note ?? "", code: input.trackingNumber ?? "" },
     },
-    deliver: { template: "order_delivered", data: {} },
+    deliver: { template: "order_delivered", data: { link: url(`/account/orders/${order.id}#reviews`) } },
+    complete: { template: "order_delivered", data: { link: url(`/account/orders/${order.id}#reviews`) } },
     cancel: { template: "order_cancelled", data: { reason: input.note ?? "" } },
-    eta: { template: "eta_updated", data: { eta: input.eta ?? input.deliveryEta ?? "", note: input.note ?? "" } },
+    eta: {
+      template: "eta_updated",
+      data: {
+        eta: etaDate
+          ? formatNigeriaTime(`${etaDate}T12:00:00+01:00`)
+          : input.deliveryEta
+            ? formatNigeriaTime(`${input.deliveryEta}T12:00:00+01:00`)
+            : "",
+        note: input.note ?? "",
+      },
+    },
   };
 
   const mapping = emailFor[input.action];

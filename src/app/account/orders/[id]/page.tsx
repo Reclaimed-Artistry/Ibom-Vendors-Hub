@@ -76,9 +76,12 @@ export default async function AccountOrderDetailPage({ params }: { params: Promi
         }
       />
 
-      {order.status === "ready_for_pickup" ? (
-        <Alert tone="success" title="Ready for pickup at vendor's location">
-          Your order is ready at {order.pickup_location || vendorPickupFull}. Bring your 6-digit Pickup PIN below when collecting.
+      {["ready_for_pickup", "ready_for_dispatch"].includes(order.status) ? (
+        <Alert tone="success" title="Your order is ready">
+          {order.pickup_location || order.fulfilment_type === "pickup"
+            ? `Your order is ready at ${order.pickup_location || vendorPickupFull}. `
+            : `Your order is ready for handover${order.store_name ? ` by ${order.store_name}` : ""}. `}
+          Bring your 6-digit PIN below when collecting or receiving it.
         </Alert>
       ) : null}
       {order.status === "dispatched" ? (

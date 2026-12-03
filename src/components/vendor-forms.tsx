@@ -114,6 +114,220 @@ export function OrderUpdateForm({
   );
 }
 
+/**
+ * Simplified fulfilment journey: Accept/Reject → "Is the product ready?"
+ * (Yes: date/time + location · No: expected ready date) → verify the customer's
+ * 6-digit PIN → done. Replaces the long chain of progress buttons.
+ */
+export function OrderFulfilmentFlow({
+  orderId,
+  stage,
+  paid,
+  fulfilmentType,
+  defaultLocation,
+}: {
+  orderId: string;
+  stage: "accept" | "prepare" | "verify";
+  paid: boolean;
+  fulfilmentType: string;
+  defaultLocation: string;
+}) {
+  const [state, formAction] = useActionState<VendorState, FormData>(vendorOrderAction, {});
+  const [choice, setChoice] = useState<"yes" | "no">("yes");
+  const todayLagos = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const locationLabel =
+    fulfilmentType === "pickup" ? "Pickup location" : "Handover / dispatch location";
+  const locationPlaceholder =
+    fulfilmentType === "pickup"
+      ? "e.g. 12 Oron Road, Uyo"
+      : "e.g. Shop address where the rider collects";
+
+  return (
+    <div className="space-y-3">
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
+
+      {stage === "accept" ? (
+        <form action={formAction} className="space-y-3">
+          <input type="hidden" name="orderId" value={orderId} />
+          {paid ? (
+            <SubmitButton
+              className="w-full"
+              name="action"
+              value="accept"
+              pendingLabel="Accepting…"
+            >
+              Accept order
+            </SubmitButton>
+          ) : (
+            <p className="rounded-xl border border-ink-100 bg-ink-50 px-4 py-3 text-sm text-ink-600">
+              Accept becomes available as soon as payment is confirmed. You can reject the order
+              now if you cannot fulfil it.
+            </p>
+          )}
+          <Field label="Note to customer (optional)" htmlFor={`accept-note-${orderId}`}>
+            <textarea
+              id={`accept-note-${orderId}`}
+              name="note"
+              className="textarea"
+              placeholder="Shown on the customer's order timeline."
+            />
+          </Field>
+          <SubmitButton
+            variant="danger"
+            className="w-full"
+            name="action"
+            value="reject"
+            pendingLabel="Rejecting…"
+          >
+            Reject order
+          </SubmitButton>
+        </form>
+      ) : null}
+
+      {stage === "prepare" ? (
+        <>
+          <form action={formAction} className="space-y-3">
+            <input type="hidden" name="orderId" value={orderId} />
+            <input type="hidden" name="action" value={choice === "yes" ? "ready" : "eta"} />
+            <fieldset className="grid grid-cols-2 gap-3">
+              <legend className="sr-only">Is the product ready?</legend>
+              {(["yes", "no"] as const).map((option) => (
+                <label
+                  key={option}
+                  className={`cursor-pointer rounded-xl border-2 px-4 py-3 text-center text-sm font-semibold transition ${
+                    choice === option
+                      ? "border-brand-600 bg-brand-50 text-brand-900"
+                      : "border-ink-200 bg-white text-ink-600 hover:border-ink-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="readyChoice"
+                    value={option}
+                    checked={choice === option}
+                    onChange={() => setChoice(option)}
+                    className="sr-only"
+                  />
+                  {option === "yes" ? "Yes, it's ready" : "Not yet"}
+                </label>
+              ))}
+            </fieldset>
+
+            {choice === "yes" ? (
+              <>
+                <Field
+                  label={fulfilmentType === "pickup" ? "Pickup date & time" : "Ready date & time"}
+                  htmlFor={`ready-when-${orderId}`}
+                  required
+                >
+                  <input
+                    id={`ready-when-${orderId}`}
+                    name="eta"
+                    type="datetime-local"
+                    required
+                    className="input"
+                  />
+                </Field>
+                <Field label={locationLabel} htmlFor={`ready-where-${orderId}`} required>
+                  <input
+                    id={`ready-where-${orderId}`}
+                    name="pickupLocation"
+                    required
+                    defaultValue={defaultLocation}
+                    className="input"
+                    placeholder={locationPlaceholder}
+                  />
+                </Field>
+              </>
+            ) : (
+              <Field
+                label="Expected ready date"
+                htmlFor={`ready-eta-${orderId}`}
+                required
+                hint="The customer is emailed this date and sees it on their order page."
+              >
+                <input
+                  id={`ready-eta-${orderId}`}
+                  name="eta"
+                  type="date"
+                  required
+                  min={todayLagos}
+                  className="input"
+                />
+              </Field>
+            )}
+
+            <Field label="Note to customer (optional)" htmlFor={`prepare-note-${orderId}`}>
+              <textarea
+                id={`prepare-note-${orderId}`}
+                name="note"
+                className="textarea"
+                placeholder="e.g. Fresh batch comes out in the morning."
+              />
+            </Field>
+            <SubmitButton className="w-full" pendingLabel="Sending…">
+              {choice === "yes" ? "Mark ready & share details" : "Send updated timeline"}
+            </SubmitButton>
+          </form>
+          <form
+            action={formAction}
+            onSubmit={(event) => {
+              if (!window.confirm("Cancel this order? The customer will be notified.")) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input type="hidden" name="orderId" value={orderId} />
+            <input type="hidden" name="action" value="cancel" />
+            <SubmitButton variant="ghost" className="w-full" pendingLabel="Cancelling…">
+              Cancel order
+            </SubmitButton>
+          </form>
+        </>
+      ) : null}
+
+      {stage === "verify" ? (
+        <form action={formAction} className="space-y-3">
+          <input type="hidden" name="orderId" value={orderId} />
+          <input type="hidden" name="action" value="complete" />
+          <div className="space-y-2 rounded-xl border border-brand-200 bg-brand-50/60 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-900">
+              <KeyRound className="size-4 text-brand-700" /> Customer 6-digit Delivery / Pickup PIN
+              required
+            </p>
+            <p className="text-[11px] text-brand-800/90">
+              Ask the customer for the 6-digit PIN shown on their order page when handing over the
+              product. Entering a valid PIN completes the order and releases your settlement funds.
+            </p>
+            <input
+              name="deliveryPin"
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
+              required
+              className="input bg-white font-mono text-lg tracking-[0.25em]"
+              placeholder="000000"
+              aria-label="Customer 6-digit Delivery PIN"
+            />
+          </div>
+          <Field label="Note to customer (optional)" htmlFor={`verify-note-${orderId}`}>
+            <textarea
+              id={`verify-note-${orderId}`}
+              name="note"
+              className="textarea"
+              placeholder="Included in the customer's order timeline."
+            />
+          </Field>
+          <SubmitButton className="w-full" pendingLabel="Verifying…">
+            Verify PIN &amp; complete order
+          </SubmitButton>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 export function QuotationResponseForm({
   quotationId,
   suggestedAmount,

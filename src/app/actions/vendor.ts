@@ -728,6 +728,7 @@ export async function vendorOrderAction(_prev: VendorState, formData: FormData):
       dispatchRiderName: String(formData.get("dispatchRiderName") ?? "") || undefined,
       dispatchRiderPhone: String(formData.get("dispatchRiderPhone") ?? "") || undefined,
       deliveryPin: String(formData.get("deliveryPin") ?? "") || undefined,
+      pickupLocation: formData.has("pickupLocation") ? String(formData.get("pickupLocation") ?? "") : undefined,
     });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Order could not be updated" };

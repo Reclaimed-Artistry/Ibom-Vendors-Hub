@@ -409,6 +409,7 @@ export function workflowFor(category: StoreCategory | null | undefined) {
     { key: "payment_confirmed", label: "Payment confirmed" },
     { key: "accepted", label: "Accepted" },
     { key: "preparing", label: "Preparing" },
+    { key: "ready_for_pickup", label: "Ready for handover" },
     { key: "dispatched", label: "Dispatched" },
     { key: "delivered", label: "Delivered" },
     { key: "completed", label: "Completed" },

@@ -96,6 +96,8 @@ export function StatusBadge({ status }: { status: string }) {
     in_production: { tone: "info", label: "In production" },
     production_completed: { tone: "info", label: "Production completed" },
     preparing: { tone: "info", label: "Preparing" },
+    ready_for_pickup: { tone: "info", label: "Ready" },
+    ready_for_dispatch: { tone: "info", label: "Ready" },
     processed: { tone: "success", label: "Processed" },
     dismissed: { tone: "neutral", label: "Dismissed" },
   };
