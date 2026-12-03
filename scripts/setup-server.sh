@@ -51,13 +51,23 @@ line() { printf '%s=%s\n' "$1" "$2" >>"$ENV_TMP"; }
 
 # ------------------------------------------------------------- firewall -----
 open_firewall() {
-  say "Opening web ports80/443 in the server firewall"
+  say "Opening web ports 80/443 in the server firewall"
+  # Oracle Linux images run firewalld; Ubuntu images use raw iptables with a
+  # trailing blanket REJECT. Handle whichever is present.
+  if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
+    sudo firewall-cmd --permanent --add-service=http >/dev/null
+    sudo firewall-cmd --permanent --add-service=https >/dev/null
+    sudo firewall-cmd --reload >/dev/null
+    ok "Ports 80/443 opened in firewalld (Oracle Linux) — persists across reboots"
+    warn "Never run 'ufw enable' on this server."
+    return
+  fi
   for port in 80 443; do
     if sudo iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; then
       ok "Port $port already open"
       continue
     fi
-    # Oracle's image ends its rules with a blanket REJECT — insert ABOVE it.
+    # Oracle's Ubuntu image ends its rules with a blanket REJECT — insert ABOVE it.
     local n
     n=$(sudo iptables -L INPUT --line-numbers | awk '$2=="REJECT"{print $1; exit}')
     sudo iptables -I INPUT "${n:-1}" -p tcp --dport "$port" -m state --state NEW -j ACCEPT
@@ -67,8 +77,9 @@ open_firewall() {
     sudo netfilter-persistent save >/dev/null 2>&1 || true
   else
     sudo sh -c 'iptables-save > /etc/iptables/rules.v4' 2>/dev/null || true
+    warn "If this is Ubuntu, rules were saved to /etc/iptables/rules.v4; they load on boot when iptables-persistent is installed."
   fi
-  ok "Firewall rules saved (they survive reboots)"
+  ok "Firewall rules saved"
   warn "Never run 'ufw enable' on this server — it fights Oracle's firewall."
 }
 

@@ -9,9 +9,10 @@ automated: SSH into your new Ubuntu server and run **one command**
 curl -fsSL https://raw.githubusercontent.com/Reclaimed-Artistry/Ibom-Vendors-Hub/main/scripts/setup-server.sh -o /tmp/setup.sh && bash /tmp/setup.sh
 ```
 
-It installs Docker, opens the web ports (including Oracle's tricky hidden
-firewall rule), and walks you through every setting with prompts — generating
-`AUTH_SECRET` and `CRON_SECRET` for you. Run the same command with `certs` as
+It installs Docker, opens the web ports (Ubuntu's tricky hidden firewall rule
+*and* Oracle Linux's firewalld are both handled), and walks you through every
+setting with prompts — generating `AUTH_SECRET` and `CRON_SECRET` for you.
+Ubuntu (`ubuntu@`) and Oracle Linux (`opc@`) both work as the server OS. Run the same command with `certs` as
 the argument later to paste your Cloudflare certificate. The rest of this
 document is the reference for everything the script does.
 
