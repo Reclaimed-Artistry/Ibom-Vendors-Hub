@@ -1,6 +1,7 @@
 import { OrderTimingForm } from "@/components/order-timing-form";
 import { formatNigeriaTime } from "@/lib/order-timing";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Phone, Mail, Truck, Package, Clock, ExternalLink } from "lucide-react";
@@ -110,9 +111,11 @@ export default async function VendorOrderDetailPage({ params }: { params: Promis
                       <td className="max-w-[300px]">
                         <div className="flex items-start gap-3">
                           {item.product_images?.[0] ? (
-                            <img
+                            <Image
                               src={item.product_images[0].url}
                               alt={item.product_images[0].alt ?? item.name}
+                              width={48}
+                              height={48}
                               className="size-12 rounded-lg object-cover bg-ink-100"
                               loading="lazy"
                             />

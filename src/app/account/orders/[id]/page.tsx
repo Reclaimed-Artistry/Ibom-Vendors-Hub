@@ -1,6 +1,7 @@
 import { OrderTimingRefresh } from "@/components/order-timing-form";
 import { formatNigeriaTime } from "@/lib/order-timing";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Download, Mail, MapPin, Package, Phone, Star, Store, Truck } from "lucide-react";
@@ -114,9 +115,11 @@ export default async function AccountOrderDetailPage({ params }: { params: Promi
                 <li key={item.id} className="flex items-start justify-between gap-4 px-5 py-4">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     {item.product_images?.[0] ? (
-                      <img
+                      <Image
                         src={item.product_images[0].url}
                         alt={item.product_images[0].alt ?? item.name}
+                        width={48}
+                        height={48}
                         className="size-12 shrink-0 rounded-lg object-cover bg-ink-100"
                         loading="lazy"
                       />

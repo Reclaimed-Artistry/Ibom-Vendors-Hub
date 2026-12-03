@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, formatMoney, initials } from "@/lib/utils";
 
@@ -219,7 +220,7 @@ export function StatCard({
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string | null; size?: number }) {
   if (src) {
     return (
-      <img
+      <Image
         src={src}
         alt={name}
         width={size}

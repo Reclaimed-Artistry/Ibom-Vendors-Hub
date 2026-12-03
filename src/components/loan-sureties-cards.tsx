@@ -1,4 +1,5 @@
 import { formatDate, formatMoney } from "@/lib/utils";
+import Image from "next/image";
 
 export interface LoanSuretyFields {
   title: string;
@@ -191,9 +192,11 @@ function SuretyCard({
             className="group shrink-0 text-center"
             title={`Open ${altLabel} full photo`}
           >
-            <img
+            <Image
               src={surety.passport_url}
               alt={altLabel}
+              width={96}
+              height={96}
               className="h-24 w-24 rounded-lg border border-ink-200 object-cover transition-opacity group-hover:opacity-90"
             />
             <span className="mt-1 block text-[11px] font-medium text-brand-700 group-hover:underline">
@@ -255,9 +258,11 @@ export function LoanApplicantDetailsCard({
             className="group shrink-0 text-center"
             title="Open applicant passport photograph"
           >
-            <img
+            <Image
               src={app.applicant_passport_url}
               alt="Applicant passport"
+              width={96}
+              height={96}
               className="h-24 w-24 rounded-lg border border-ink-200 object-cover transition-opacity group-hover:opacity-90"
             />
             <span className="mt-1 block text-[11px] font-medium text-brand-700 group-hover:underline">

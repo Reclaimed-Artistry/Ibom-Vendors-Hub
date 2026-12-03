@@ -512,8 +512,14 @@ export async function deleteProductCategoryAction(formData: FormData) {
 
 export async function saveStoreSettingsAction(_prev: VendorState, formData: FormData): Promise<VendorState> {
   const ctx = await getVendorContext();
-  const lockError = vendorSuspensionMessage(ctx);
-  if (lockError) return { error: lockError };
+  // Manually suspended vendors must stay able to edit their storefront profile:
+  // suspension reasons routinely require a content update (e.g. rewriting an
+  // explicit business description) before an admin can restore the store, so
+  // locking this form would dead-lock the remediation flow. Expired
+  // subscriptions and rejected applications remain locked as before.
+  if (ctx.isSubscriptionExpired || ctx.store.status === "rejected") {
+    return { error: vendorSuspensionMessage(ctx) ?? "Account suspended." };
+  }
   const parsed = storeSettingsSchema.safeParse({
     categorySlug: formData.has("categorySlug") ? formData.get("categorySlug") : ctx.category?.slug,
     categorySlugs: formData.has("categorySlug") ? formData.getAll("categorySlugs") : ctx.categories.map(item => item.slug),

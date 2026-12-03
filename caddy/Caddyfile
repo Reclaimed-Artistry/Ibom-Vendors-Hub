@@ -1,0 +1,13 @@
+# Ibom Vendors Hub — origin server behind Cloudflare.
+#
+#   browser ── Cloudflare (free wildcard TLS) ──▶ Caddy ──▶ app:3000
+#
+# Requires an Origin CA certificate covering ibomvendorshub.com AND
+# *.ibomvendorshub.com (storefront subdomains), saved next to this file as
+# origin.crt / origin.key — see docs/SELF-HOSTING.md.
+
+ibomvendorshub.com, www.ibomvendorshub.com, *.ibomvendorshub.com {
+	tls /etc/caddy/origin.crt /etc/caddy/origin.key
+	encode gzip
+	reverse_proxy app:3000
+}

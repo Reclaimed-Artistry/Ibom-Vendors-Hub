@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { submitLoanAssessmentAction } from "@/app/actions/loan-assessments";
 import { Alert } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -179,9 +180,11 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
               <p className="text-xs text-ink-400 uppercase tracking-wider mb-2">
                 Applicant Passport Photograph
               </p>
-              <img
+              <Image
                 src={app.applicant_passport_url}
                 alt="Applicant passport"
+                width={320}
+                height={400}
                 className="max-w-xs h-auto rounded-lg border border-ink-200"
               />
             </div>
@@ -484,9 +487,11 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
               First Surety (Guarantor)
             </h2>
             {app.surety1_passport_url && (
-              <img
+              <Image
                 src={app.surety1_passport_url}
                 alt="Surety 1 passport"
+                width={120}
+                height={120}
                 className="max-w-[120px] h-auto rounded-lg border border-ink-200"
               />
             )}
@@ -646,9 +651,11 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
               Second Surety (Guarantor)
             </h2>
             {app.surety2_passport_url && (
-              <img
+              <Image
                 src={app.surety2_passport_url}
                 alt="Surety 2 passport"
+                width={120}
+                height={120}
                 className="max-w-[120px] h-auto rounded-lg border border-ink-200"
               />
             )}

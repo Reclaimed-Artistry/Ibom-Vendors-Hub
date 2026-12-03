@@ -58,7 +58,13 @@ async function storeBytes(
   const safeFolder = folder.replace(/[^a-z0-9-/]/gi, "").replace(/^\/+|\/+$/g, "").slice(0, 50) || "general";
   const filename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${extension}`;
   const objectPath = `${safeFolder}/${filename}`;
-  const bytes = Buffer.from(await file.arrayBuffer());
+  // Compress raster photos on this single upload choke point: these bytes can
+  // be served many times through Supabase's CDN, so a smaller original directly
+  // reduces egress. Documents (KYC/loan IDs) and formats we cannot safely
+  // re-encode keep their exact bytes, and the compressed result is only used
+  // when it is strictly smaller than the original. The 10MB/2MB limits above
+  // still apply to the ORIGINAL file, so upload acceptance never changes.
+  const bytes = await compressForStorage(Buffer.from(await file.arrayBuffer()), mimeType, safeFolder);
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -109,6 +115,44 @@ async function storeBytes(
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, filename), bytes);
   return `/uploads/${objectPath}`;
+}
+
+/** Folders whose bytes must be preserved exactly (review, print, verification). */
+const UNCOMPRESSED_FOLDERS = new Set(["vendor-kyc", "loan-passports"]);
+
+/** Formats we are willing to re-encode; GIF animations, SVG and PDF keep their original bytes. */
+const COMPRESSIBLE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+/** Longest edge (px) for stored photos — larger than every layout that renders them. */
+const MAX_STORED_IMAGE_EDGE = 1600;
+
+/** Smaller files are not worth re-encoding (and rarely shrink further anyway). */
+const MIN_COMPRESSIBLE_BYTES = 40 * 1024;
+
+/**
+ * Best-effort image optimisation. Returns the original buffer whenever
+ * compression is skipped, fails, or would not actually make the file smaller —
+ * an optional optimisation must never break or enlarge an upload.
+ */
+async function compressForStorage(bytes: Buffer<ArrayBuffer>, mimeType: string, folder: string): Promise<Buffer<ArrayBuffer>> {
+  if (!COMPRESSIBLE_MIME_TYPES.has(mimeType) || UNCOMPRESSED_FOLDERS.has(folder) || bytes.length < MIN_COMPRESSIBLE_BYTES) {
+    return bytes;
+  }
+  try {
+    const sharp = (await import("sharp")).default;
+    const output = await sharp(bytes)
+      .rotate() // apply EXIF orientation, then strip it
+      .resize({ width: MAX_STORED_IMAGE_EDGE, height: MAX_STORED_IMAGE_EDGE, fit: "inside", withoutEnlargement: true })
+      [mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpeg"](
+        mimeType === "image/png" ? { compressionLevel: 9 } : mimeType === "image/webp" ? { quality: 80 } : { quality: 80, mozjpeg: true },
+      )
+      .toBuffer();
+    // sharp allocates a plain ArrayBuffer-backed buffer; keep the exact type
+    // Buffer.from(file.arrayBuffer()) had so the fetch BodyInit typing holds.
+    return (output.length < bytes.length ? output : bytes) as Buffer<ArrayBuffer>;
+  } catch {
+    return bytes;
+  }
 }
 
 /**

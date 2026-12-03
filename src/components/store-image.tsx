@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 /** Consistent placeholders for absent, blank or broken vendor branding. */
@@ -16,12 +17,17 @@ export function StoreImage({ src, kind, alt = "", className }: {
   const source = src?.trim();
   const isFallback = !source || failedSrc === source;
   return (
-    <img
+    <Image
+      // Placeholders are local SVGs; skip the optimizer for them (it refuses SVG).
+      unoptimized={isFallback}
       src={isFallback ? fallback : source}
       alt={alt}
       className={className}
+      // Intrinsic hints only — callers always size the element via className,
+      // which overrides both attributes exactly like the old <img> did.
+      width={kind === "cover" ? 1200 : 160}
+      height={kind === "cover" ? 675 : 160}
       loading={kind === "logo" ? "eager" : "lazy"}
-      decoding="async"
       onError={() => { if (source) setFailedSrc(source); }}
     />
   );

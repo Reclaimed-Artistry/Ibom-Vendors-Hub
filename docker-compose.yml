@@ -1,0 +1,49 @@
+# Ibom Vendors Hub — app + TLS-terminating reverse proxy.
+# Full setup guide: docs/SELF-HOSTING.md
+services:
+  app:
+    build:
+      context: .
+      args:
+        # Inlined into the client bundle at build time (public values only).
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+        NEXT_PUBLIC_ROOT_DOMAIN: ${NEXT_PUBLIC_ROOT_DOMAIN:-}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: ${NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY:-}
+        NEXT_PUBLIC_DEV_EMAIL_LINKS: ${NEXT_PUBLIC_DEV_EMAIL_LINKS:-}
+        NEXT_PUBLIC_CHRISTMAS_THEME: ${NEXT_PUBLIC_CHRISTMAS_THEME:-}
+    restart: unless-stopped
+    env_file:
+      - .env
+    healthcheck:
+      # /api/health is force-dynamic and reports {"status":"ok","database":true}.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(async r=>{const j=await r.json().catch(()=>({}));process.exit(r.ok&&j.status==='ok'?0:1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

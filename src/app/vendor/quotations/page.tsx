@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { requireActiveVendorContext } from "@/lib/auth";
@@ -115,8 +116,7 @@ export default async function VendorQuotationsPage({
                     <div className="flex flex-wrap gap-2">
                       {quotation.reference_images.map((image) => (
                         <a key={image} href={image} target="_blank" rel="noreferrer" className="block size-16 overflow-hidden rounded-lg border border-ink-100">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={image} alt="" className="size-16 object-cover" />
+                          <Image src={image} alt="" width={64} height={64} className="size-16 object-cover" />
                         </a>
                       ))}
                     </div>

@@ -1,0 +1,12 @@
+# Build context (also used as the rsync exclude list by .github/workflows/deploy.yml —
+# keep these patterns valid for BOTH docker and rsync).
+node_modules
+.next
+.git
+.env
+.env.*
+.data
+public/uploads
+*.log
+caddy/origin.crt
+caddy/origin.key

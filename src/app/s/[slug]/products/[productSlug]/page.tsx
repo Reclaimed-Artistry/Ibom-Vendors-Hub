@@ -1,4 +1,5 @@
 import { ProductMediaGallery } from "@/components/product-media-gallery";
+import Image from "next/image";
 import { firstListingImage } from "@/lib/product-media";
 import { listingCategory } from "@/lib/category-policy";
 import type { Metadata } from "next";
@@ -344,7 +345,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="space-y-4">
           <Card className="card-pad">
             <div className="flex items-center gap-3">
-              <img src={store.logo_url ?? ""} alt="" className="size-12 rounded-xl border border-ink-100 object-cover" />
+              {store.logo_url ? (
+                <Image src={store.logo_url} alt="" width={48} height={48} className="size-12 rounded-xl border border-ink-100 object-cover" />
+              ) : null}
               <div>
                 <p className="text-balance break-words text-sm font-semibold text-ink-900">{store.name}</p>
                 <p className="text-xs text-ink-400">{store.city}, {store.state ?? "Akwa Ibom"}</p>

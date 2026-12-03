@@ -238,7 +238,7 @@ export default async function VendorLayout({ children }: { children: React.React
               <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                 <ShieldAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  Store suspended{store.suspension_reason ? `: ${store.suspension_reason}` : ""}. Customer-facing features and store edits are paused while your data is retained.
+                  Store suspended{store.suspension_reason ? `: ${store.suspension_reason}` : ""}. Customer-facing features are paused while your data is retained — your store profile stays editable so you can address this suspension.
                 </span>
               </div>
             ) : null}
