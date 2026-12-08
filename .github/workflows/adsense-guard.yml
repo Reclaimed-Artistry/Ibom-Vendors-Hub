@@ -1,0 +1,29 @@
+# Blocks any pull request, and any push to main, that would drop the Google
+# AdSense publisher codes, move them out of <head>, corrupt ads.txt, or introduce
+# a second publisher ID.
+#
+# The same check also gates `npm run build` and `vercel-build`, so no production
+# artifact (Vercel or Docker) can be produced without the codes. This workflow
+# exists to report that at pull-request time instead of at deploy time.
+name: AdSense guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  adsense:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Assert the AdSense codes are present and in <head>
+        run: npm run test:adsense
