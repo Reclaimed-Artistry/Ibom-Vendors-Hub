@@ -37,9 +37,6 @@ export const metadata: Metadata = {
   },
   applicationName: "Ibom Vendors Hub",
   icons: BRAND_ICONS,
-  other: {
-    "google-adsense-account": "ca-pub-8913201913917754",
-  },
 };
 
 export const dynamic = "force-dynamic";
@@ -58,6 +55,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="w-full max-w-full overflow-x-clip">
       <head>
+        {/*
+          Google AdSense: both the publisher meta tag and the loader snippet are
+          written into this explicit <head> on purpose. Tags emitted through the
+          Metadata API (metadata.other) resolve after the document shell has
+          already been flushed, so they land in <body> where the AdSense
+          verifier ignores them. Declaring them here guarantees head placement.
+        */}
+        <meta name="google-adsense-account" content="ca-pub-8913201913917754" />
         <script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8913201913917754"
