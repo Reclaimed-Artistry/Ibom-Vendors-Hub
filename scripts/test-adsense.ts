@@ -14,6 +14,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { NextRequest } from "next/server";
+import { middleware } from "../src/middleware";
+
+process.env.NEXT_PUBLIC_APP_URL = "https://www.ibomvendorshub.com";
+process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ibomvendorshub.com";
 
 const PUBLISHER_NUMBER = "8913201913917754";
 const PUBLISHER_ID = `ca-pub-${PUBLISHER_NUMBER}`;
@@ -81,9 +86,30 @@ async function main() {
 
   // Both files must bypass auth, tenant rewriting and no-store/noindex headers,
   // or Google's crawler gets a redirect or a login page instead of the file.
-  const middleware = read(MIDDLEWARE);
-  assert(middleware.includes('pathname === "/ads.txt"'), `${MIDDLEWARE} must let /ads.txt through untouched`);
-  assert(/GOOGLE_VERIFICATION_FILE/.test(middleware), `${MIDDLEWARE} must let /google*.html verification files through untouched`);
+  const middlewareSource = read(MIDDLEWARE);
+  assert(middlewareSource.includes('pathname === "/ads.txt"'), `${MIDDLEWARE} must let /ads.txt through untouched`);
+  assert(/GOOGLE_VERIFICATION_FILE/.test(middlewareSource), `${MIDDLEWARE} must let /google*.html verification files through untouched`);
+
+  // The apex (no www) is the domain registered in AdSense. Its ads.txt and the
+  // verification file must answer directly — ad-verification crawlers start at
+  // the registered root and follow at most one redirect — while robots.txt must
+  // keep redirecting to www, because the host-aware apex copy disallows
+  // everything and Google ignores an ads.txt whose robots.txt disallows it.
+  const viaApex = (path: string) =>
+    middleware(new NextRequest(`https://ibomvendorshub.com${path}`, { headers: { host: "ibomvendorshub.com" } }));
+  const viaWww = (path: string) =>
+    middleware(new NextRequest(`https://www.ibomvendorshub.com${path}`, { headers: { host: "www.ibomvendorshub.com" } }));
+
+  assert.equal((await viaApex("/ads.txt")).headers.get("location"), null,
+    "apex /ads.txt must answer 200 directly — a redirect here is what makes AdSense report ads.txt Not found");
+  assert.equal((await viaApex(`/${VERIFICATION_FILE}`)).headers.get("location"), null,
+    `apex /${VERIFICATION_FILE} must answer 200 directly`);
+  assert.equal((await viaApex("/robots.txt")).headers.get("location"), "https://www.ibomvendorshub.com/robots.txt",
+    "apex /robots.txt must redirect to www: the apex copy disallows everything, which would make Google ignore the apex ads.txt");
+  assert.equal((await viaApex("/")).headers.get("location"), "https://www.ibomvendorshub.com/",
+    "every other apex path keeps its canonical 301 to www");
+  assert.equal((await viaWww("/ads.txt")).headers.get("location"), null, "www /ads.txt must answer 200 directly");
+  assert.equal((await viaWww("/")).headers.get("location"), null, "www must never redirect to itself");
 
   // One publisher ID everywhere: a stray second ID (copied from a tutorial or
   // another site) silently sends revenue to someone else.
@@ -101,7 +127,8 @@ async function main() {
 
   console.log(
     "PASS: AdSense loader and google-adsense-account meta tag render inside <head>, "
-    + "ads.txt and the Google verification file are byte-exact and crawler-reachable, "
+    + "ads.txt and the Google verification file are byte-exact, "
+    + "the apex host answers ads.txt directly while robots.txt and pages keep their 301 to www, "
     + `and ${PUBLISHER_ID} is the only publisher ID in the codebase`,
   );
 }

@@ -120,6 +120,27 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // ibomvendorshub.com (the apex, no www) is the domain registered in Google
+  // AdSense, and ad-verification crawlers fetch ads.txt from the registered
+  // root domain while following at most one redirect. A blanket apex -> www
+  // redirect therefore makes the crawler see a redirect instead of a file, and
+  // AdSense reports "Ads.txt status: Not found" even though the file is live.
+  // ads.txt and the verification files are exempted above and answer 200 on
+  // whichever host asks; every other apex path keeps its canonical 301 to www.
+  // robots.txt is deliberately NOT exempted: it is host-aware, and serving the
+  // apex copy (which disallows everything, because the apex is not indexable)
+  // would make Google ignore the apex ads.txt outright.
+  if (
+    safeMethod &&
+    hostname === root &&
+    !root.startsWith("localhost") && !root.startsWith("127.0.0.1")
+  ) {
+    return applyNoStoreHeaders(
+      NextResponse.redirect(new URL(`${pathname}${search}`, `${appUrl()}/`), 301),
+      request,
+    );
+  }
+
   // Both files are host-aware. Do not rewrite tenant /robots.txt or
   // /sitemap.xml to non-existent storefront child routes.
   if (CRAWLER_PATHS.has(pathname)) {
