@@ -1,0 +1,30 @@
+# Blocks any pull request, and any push to main, that would thin out the content
+# AdSense approves this site on: dropping the merchant-prose gate that keeps thin
+# listings out of the index, emptying a category's editorial panel, hollowing out
+# an FAQ, or shrinking one of the original guides.
+#
+# The same check also gates `npm run build` and `vercel-build`, so no production
+# artifact (Vercel or Docker) can be produced without it. This workflow exists to
+# report that at pull-request time instead of at deploy time.
+name: Content quality guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Assert thin listings stay unindexed and category pages stay substantive
+        run: npm run test:content

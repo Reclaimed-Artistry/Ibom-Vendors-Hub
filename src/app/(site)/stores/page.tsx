@@ -7,6 +7,7 @@ import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import { getCategoriesWithCounts, getMarketplaceStores } from "@/lib/storefront";
 import { EmptyState, Pagination, Badge } from "@/components/ui";
+import { CategoryGuidePanel } from "@/components/category-guide-panel";
 import { truncate } from "@/lib/utils";
 
 interface StoresParams { category?: string; q?: string; page?: string }
@@ -62,7 +63,7 @@ export default async function StoresPage({
       </div>
 
       {stores.length === 0 ? (
-        <div className="mt-8"><EmptyState title="No vendors found" description="Try another category." action={<Link href="/stores" className="btn-primary">Show all</Link>} /></div>
+        <div className="mt-8"><EmptyState title={sp.q ? "No vendors matched that search" : activeCategory ? `No ${activeCategory.name.toLowerCase()} storefronts are live yet` : "No vendors found"} description={activeCategory ? "Vendors in this trade have not opened a storefront yet. What buyers should check, and how this trade works here, is set out below." : "Try another category."} action={<Link href={activeCategory ? "/register" : "/stores"} className="btn-primary">{activeCategory ? "Open a free storefront" : "Show all"}</Link>} /></div>
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {stores.map((store) => (
@@ -90,6 +91,16 @@ export default async function StoresPage({
           ))}
         </div>
       )}
+
+      {activeCategory ? (
+        <CategoryGuidePanel
+          slug={activeCategory.slug}
+          name={activeCategory.name}
+          empty={stores.length === 0}
+          relatedHref={`/browse?category=${activeCategory.slug}`}
+          relatedLabel={`Browse ${activeCategory.name.toLowerCase()} listings in Akwa Ibom →`}
+        />
+      ) : null}
 
       <Pagination page={page} totalPages={totalPages} buildHref={(next) => `/stores?${new URLSearchParams({ ...(sp.category ? { category: sp.category } : {}), ...(sp.q ? { q: sp.q } : {}), page: String(next) }).toString()}`} />
 

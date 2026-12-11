@@ -1,0 +1,312 @@
+/**
+ * Content-quality regression guard.
+ *
+ * AdSense reviewed ibomvendorshub.com and returned "Low value content". Two
+ * things caused it, and neither is visible to the type system or to any other
+ * test in this suite:
+ *
+ *   1. Listing pages whose only unique prose was a merchant phrase such as
+ *      "Quality watch" were offered to the index anyway — 53 of 70 live
+ *      listings carried fewer than 80 characters of their own words. The fix
+ *      gates indexing on merchant-written text (src/lib/content-quality.ts) and
+ *      keeps the sitemap in step with it. If a refactor drops that gate, thin
+ *      pages re-enter the index and the finding returns.
+ *   2. Category pages carried at most a one-line database description, and the
+ *      22 categories with no live listings rendered a bare empty box behind a
+ *      link from the main navigation. The fix is the editorial layer in
+ *      src/lib/category-guides.ts. If a category is added without an entry, or
+ *      an entry is thinned out, that page goes low-value again.
+ *
+ * The floors below are recorded at the values the content actually has. They are
+ * not aspirational targets: they exist so that deleting copy cannot pass
+ * unnoticed. Shrinking a category entry or a guide therefore requires a
+ * deliberate edit to the table here, which is the point.
+ *
+ * This script is deliberately static (filesystem only: no database, no network)
+ * so it can gate `npm run build`, `vercel-build` and CI alike.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  INDEXABLE_LISTING_PROSE_CHARS,
+  listingIsIndexable,
+  listingProse,
+  listingProseGap,
+  listingProseLength,
+} from "../src/lib/content-quality";
+import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
+import { MARKETPLACE_GUIDES } from "../src/lib/guides";
+
+const read = (path: string) => readFileSync(path, "utf8");
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Active marketplace categories as configured in production. A new category must
+ * be added here, to CATEGORY_GUIDES and to CATEGORY_COPY_FLOOR in the same
+ * change, or its pages render without the editorial layer that keeps them
+ * substantive.
+ */
+const ACTIVE_CATEGORY_SLUGS = [
+  "fashion-clothing",
+  "food-restaurants",
+  "beauty-personal-care",
+  "electronics-gadgets",
+  "general-retail",
+  "house-agents-realtors",
+  "shoes-footwear",
+  "services-professionals",
+  "counseling-guidance",
+  "artisans-carpentry-woodwork",
+  "artisans-electrical-solar",
+  "artisans-plumbing-water",
+  "artisans-pop-painting-finishing",
+  "artisans-masonry-welding-construction",
+  "artisans-ac-auto-mechanical",
+  "artisans-home-domestic-trades",
+  "agriculture-livestock",
+  "events-rentals",
+  "hotels-shortlets",
+  "transport-logistics",
+  "groceries-foodstuff",
+  "building-materials-hardware",
+  "education-training",
+  "printing-branding",
+  "automobiles-vehicle-sales",
+  "digital-online-services",
+  "wines-drinks",
+  "security-service",
+  "branding-packaging",
+  "private-tutor",
+  "household-products",
+];
+
+/** Per-field minimum substance for one category page's editorial layer. */
+const MIN_INTRO = 182;
+const MIN_FULFILMENT = 183;
+const MIN_SELLER_NOTE = 132;
+const MIN_BULLET = 64;
+const REQUIRED_BULLETS = 4;
+
+/**
+ * Recorded total length (characters) of intro + fulfilment + seller note +
+ * buyer checklist for each category. A per-slug floor rather than one shared
+ * minimum, so thinning a long entry is caught as surely as thinning a short one.
+ */
+const CATEGORY_COPY_FLOOR: Record<string, number> = {
+  "fashion-clothing": 1501,
+  "food-restaurants": 1323,
+  "beauty-personal-care": 1271,
+  "electronics-gadgets": 1300,
+  "general-retail": 1218,
+  "house-agents-realtors": 1257,
+  "shoes-footwear": 1147,
+  "services-professionals": 1104,
+  "counseling-guidance": 1044,
+  "artisans-carpentry-woodwork": 1183,
+  "artisans-electrical-solar": 1173,
+  "artisans-plumbing-water": 1007,
+  "artisans-pop-painting-finishing": 1156,
+  "artisans-masonry-welding-construction": 1073,
+  "artisans-ac-auto-mechanical": 1043,
+  "artisans-home-domestic-trades": 970,
+  "agriculture-livestock": 1087,
+  "events-rentals": 999,
+  "hotels-shortlets": 1054,
+  "transport-logistics": 946,
+  "groceries-foodstuff": 1060,
+  "building-materials-hardware": 960,
+  "education-training": 948,
+  "printing-branding": 1023,
+  "automobiles-vehicle-sales": 1088,
+  "digital-online-services": 1068,
+  "wines-drinks": 1006,
+  "security-service": 1011,
+  "branding-packaging": 999,
+  "private-tutor": 938,
+  "household-products": 923,
+};
+
+/**
+ * Recorded section word counts for the guides library — the site's substantial
+ * original content, and a large part of why it can be approved at all.
+ */
+const GUIDE_BODY_WORD_FLOOR: Record<string, number> = {
+  "safe-online-shopping-guide-akwa-ibom": 392,
+  "start-your-online-storefront-akwa-ibom": 296,
+  "hiring-verified-artisans-akwa-ibom": 266,
+  "akwa-ibom-delivery-pickup-zones-guide": 338,
+  "msme-business-loan-readiness-akwa-ibom": 282,
+  "property-inspection-safety-guide-akwa-ibom": 335,
+};
+
+/**
+ * Same, for the whole guide including FAQs and key takeaways. Without this a
+ * body-only floor lets an FAQ be hollowed out while the sections stay intact.
+ */
+const GUIDE_TOTAL_WORD_FLOOR: Record<string, number> = {
+  "safe-online-shopping-guide-akwa-ibom": 586,
+  "start-your-online-storefront-akwa-ibom": 462,
+  "hiring-verified-artisans-akwa-ibom": 403,
+  "akwa-ibom-delivery-pickup-zones-guide": 534,
+  "msme-business-loan-readiness-akwa-ibom": 423,
+  "property-inspection-safety-guide-akwa-ibom": 549,
+};
+
+/** Minimum substance for one FAQ pair. */
+const MIN_FAQ_QUESTION = 41;
+const MIN_FAQ_ANSWER = 128;
+
+/** Total length of every field that makes a category page substantive. */
+function categoryCopyChars(guide: (typeof CATEGORY_GUIDES)[string]): number {
+  return (
+    guide.intro.length
+    + guide.fulfilment.length
+    + guide.sellerNote.length
+    + guide.buyerChecklist.join(" ").length
+  );
+}
+
+async function main() {
+  // --- the index gate itself -------------------------------------------------
+  assert.equal(listingProse({ description: "  Quality   watch " }), "Quality watch",
+    "listing prose must collapse whitespace so the threshold measures real words");
+  assert.equal(listingProse({ short_description: "Soft glam", description: "Full face" }), "Soft glam Full face",
+    "listing prose must count both merchant fields");
+  assert.equal(listingProse({ short_description: null, description: null }), "",
+    "a listing with no merchant copy has no unique prose at all");
+
+  const thin = { description: "Quality watch" };
+  assert.equal(listingIsIndexable(thin), false,
+    "a 13-character description must not be offered to the index");
+  assert.equal(listingIsIndexable({ description: "" }), false, "an empty description must not be indexed");
+  assert.equal(listingIsIndexable({}), false, "a listing with no description fields must not be indexed");
+
+  const exact = { description: "x".repeat(INDEXABLE_LISTING_PROSE_CHARS) };
+  assert.equal(listingIsIndexable(exact), true,
+    `exactly ${INDEXABLE_LISTING_PROSE_CHARS} characters clears the gate`);
+  assert.equal(listingIsIndexable({ description: "x".repeat(INDEXABLE_LISTING_PROSE_CHARS - 1) }), false,
+    "one character below the gate stays unindexed");
+
+  // Self-healing: prose from both fields counts, and the gap shrinks as the
+  // vendor writes more.
+  assert.equal(listingIsIndexable({ short_description: "x".repeat(60), description: "y".repeat(60) }), true,
+    "short_description and description count together");
+  assert.equal(listingProseGap(thin), INDEXABLE_LISTING_PROSE_CHARS - listingProseLength(thin));
+  assert.equal(listingProseGap(exact), 0, "a listing at the gate needs no more prose");
+  assert.ok(INDEXABLE_LISTING_PROSE_CHARS >= 100,
+    "the gate must stay high enough that a phrase cannot pass for content");
+
+  // --- category editorial coverage ------------------------------------------
+  assert.deepEqual([...CATEGORY_GUIDE_SLUGS].sort(), [...ACTIVE_CATEGORY_SLUGS].sort(),
+    "every active category needs an editorial entry, and entries must not linger for removed categories");
+  assert.deepEqual(Object.keys(CATEGORY_COPY_FLOOR).sort(), [...ACTIVE_CATEGORY_SLUGS].sort(),
+    "every category needs a recorded copy floor");
+
+  for (const slug of ACTIVE_CATEGORY_SLUGS) {
+    const guide = categoryGuideFor(slug);
+    assert.ok(guide, `${slug} has no category guide`);
+    assert.equal(guide!.buyerChecklist.length, REQUIRED_BULLETS,
+      `${slug}: expected ${REQUIRED_BULLETS} buyer checks`);
+    assert.ok(guide!.intro.length >= MIN_INTRO,
+      `${slug}: intro is ${guide!.intro.length} chars, needs at least ${MIN_INTRO}`);
+    assert.ok(guide!.fulfilment.length >= MIN_FULFILMENT,
+      `${slug}: fulfilment copy is ${guide!.fulfilment.length} chars, needs at least ${MIN_FULFILMENT}`);
+    assert.ok(guide!.sellerNote.length >= MIN_SELLER_NOTE,
+      `${slug}: seller note is ${guide!.sellerNote.length} chars, needs at least ${MIN_SELLER_NOTE}`);
+    for (const bullet of guide!.buyerChecklist) {
+      assert.ok(bullet.length >= MIN_BULLET,
+        `${slug}: a buyer check is only ${bullet.length} chars, needs at least ${MIN_BULLET}`);
+    }
+    const total = categoryCopyChars(guide!);
+    assert.ok(total >= CATEGORY_COPY_FLOOR[slug],
+      `${slug}: editorial copy shrank to ${total} chars, floor is ${CATEGORY_COPY_FLOOR[slug]}`);
+    // The copy must not read as filler: every entry names the local market.
+    assert.match(guide!.intro + guide!.fulfilment + guide!.sellerNote, /Akwa Ibom|Uyo/,
+      `${slug}: editorial copy must stay specific to the local market`);
+  }
+
+  assert.equal(categoryGuideFor(undefined), undefined, "no slug, no panel");
+  assert.equal(categoryGuideFor(null), undefined, "null slug, no panel");
+  assert.equal(categoryGuideFor("category-that-was-deleted"), undefined,
+    "an unknown slug must render nothing rather than another category's copy");
+
+  // --- wiring: the gate and the panel must actually be in the render path ----
+  // Each pattern below matches the live call site, not merely the presence of an
+  // import, so stubbing the call out fails the guard.
+  const productPage = read("src/app/s/[slug]/products/[productSlug]/page.tsx");
+  assert.match(productPage, /index:\s*live\s*&&\s*listingIsIndexable\(product\)/,
+    "the listing page must index only when the store is live AND the listing carries its own prose");
+
+  const sitemap = read("src/lib/seo-data.ts");
+  assert.match(sitemap, /select p\.slug, p\.short_description, p\.description/,
+    "the sitemap query must select merchant prose so it can apply the gate");
+  assert.match(sitemap, /\.filter\(\s*\(product\)\s*=>\s*listingIsIndexable\(product\)\s*\)/,
+    "the sitemap must filter out the same listings the robots decision excludes");
+
+  const browse = read("src/app/(site)/browse/page.tsx");
+  assert.match(browse, /\{activeCategory \? \(\s*<CategoryGuidePanel/,
+    "category browse pages must render the editorial panel for the active category");
+  assert.match(browse, /listings are live yet/,
+    "an empty category must not claim a search found nothing");
+  assert.match(browse, /empty=\{products\.length === 0\}/,
+    "the browse panel must be told when a category has no listings so it can carry the page");
+
+  const stores = read("src/app/(site)/stores/page.tsx");
+  assert.match(stores, /\{activeCategory \? \(\s*<CategoryGuidePanel/,
+    "category vendor pages must render the editorial panel for the active category");
+  assert.match(stores, /empty=\{stores\.length === 0\}/,
+    "the stores panel must be told when a category has no storefronts");
+
+  const vendorForm = read("src/components/guided-product-form.tsx");
+  assert.match(vendorForm, /listingProseGap\(\{\s*description\s*\}\)/,
+    "the vendor form must measure the merchant's live description against the gate");
+  assert.match(vendorForm, /\{INDEXABLE_LISTING_PROSE_CHARS\}/,
+    "the vendor form must quote the same threshold the index gate uses");
+  assert.match(vendorForm, /descriptionGap > 0 \? \(/,
+    "the vendor form must warn while a listing is too thin and confirm once it clears the gate");
+
+  // --- the original editorial content must not be eroded ---------------------
+  assert.ok(MARKETPLACE_GUIDES.length >= 6,
+    `the guides library is the site's substantial original content; expected at least 6, found ${MARKETPLACE_GUIDES.length}`);
+  assert.deepEqual(Object.keys(GUIDE_BODY_WORD_FLOOR).sort(), MARKETPLACE_GUIDES.map((guide) => guide.slug).sort(),
+    "every guide needs a recorded word floor");
+  assert.deepEqual(Object.keys(GUIDE_TOTAL_WORD_FLOOR).sort(), MARKETPLACE_GUIDES.map((guide) => guide.slug).sort(),
+    "every guide needs a recorded overall word floor");
+  for (const guide of MARKETPLACE_GUIDES) {
+    const body = words(
+      guide.sections.flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])]).join(" "),
+    );
+    const total = words(
+      [
+        guide.summary,
+        ...guide.sections.flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])]),
+        ...guide.faqs.flatMap((faq) => [faq.question, faq.answer]),
+        ...guide.keyTakeaways,
+      ].join(" "),
+    );
+    assert.ok(body >= GUIDE_BODY_WORD_FLOOR[guide.slug],
+      `${guide.slug}: guide body shrank to ${body} words, floor is ${GUIDE_BODY_WORD_FLOOR[guide.slug]}`);
+    assert.ok(total >= GUIDE_TOTAL_WORD_FLOOR[guide.slug],
+      `${guide.slug}: guide shrank to ${total} words overall, floor is ${GUIDE_TOTAL_WORD_FLOOR[guide.slug]}`);
+    assert.ok(total > body,
+      `${guide.slug}: FAQs and key takeaways must add substance beyond the section body`);
+    assert.ok(guide.faqs.length >= 2, `${guide.slug}: expected at least 2 FAQs`);
+    for (const faq of guide.faqs) {
+      assert.ok(faq.question.length >= MIN_FAQ_QUESTION,
+        `${guide.slug}: an FAQ question is only ${faq.question.length} chars, needs at least ${MIN_FAQ_QUESTION}`);
+      assert.ok(faq.answer.length >= MIN_FAQ_ANSWER,
+        `${guide.slug}: an FAQ answer is only ${faq.answer.length} chars, needs at least ${MIN_FAQ_ANSWER}`);
+    }
+  }
+
+  console.log(
+    `PASS: listings are indexed only with ${INDEXABLE_LISTING_PROSE_CHARS}+ characters of merchant prose `
+    + "(and the sitemap agrees), "
+    + `all ${ACTIVE_CATEGORY_SLUGS.length} active categories carry a substantive editorial panel at their recorded floors, `
+    + "empty categories explain the trade instead of rendering a bare box, "
+    + "the vendor form measures a live description against the gate, "
+    + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial`,
+  );
+}
+
+main().catch((error) => { console.error(error); process.exitCode = 1; });

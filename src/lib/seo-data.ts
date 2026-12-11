@@ -1,10 +1,16 @@
 import type { MetadataRoute } from "next";
 import { withPublic } from "@/lib/db";
+import { listingIsIndexable } from "@/lib/content-quality";
 import { MARKETPLACE_GUIDES } from "@/lib/guides";
 import { crawlerContext, listingCanonical, siteUrl, storeUrl } from "@/lib/seo";
 
 interface SitemapStore { id: string; slug: string; updated_at: string | Date }
-interface SitemapProduct { slug: string; updated_at: string | Date }
+interface SitemapProduct {
+  slug: string;
+  updated_at: string | Date;
+  short_description: string | null;
+  description: string | null;
+}
 
 /** One sitemap per origin: never put unverified cross-host URLs in an XML file. */
 export async function sitemapForHost(host: string | null): Promise<MetadataRoute.Sitemap> {
@@ -19,17 +25,20 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       );
       if (!store) return [];
       const products = await db.query<SitemapProduct>(
-        `select p.slug, greatest(p.updated_at, s.updated_at) as updated_at
+        `select p.slug, p.short_description, p.description, greatest(p.updated_at, s.updated_at) as updated_at
            from products p join stores s on s.id = p.store_id
           where p.store_id = $1 and p.is_available and store_is_live(s.id)
           order by p.slug`,
         [store.id],
       );
       if (products.length === 0) return [];
+      // Mirror the per-listing robots decision: a page we ask Google not to index
+      // must not also be offered to it through the sitemap.
+      const indexable = products.filter((product) => listingIsIndexable(product));
       return [
         { url: storeUrl(store.slug), lastModified: store.updated_at },
         { url: storeUrl(store.slug, "/products") },
-        ...products.map((product) => ({
+        ...indexable.map((product) => ({
           url: storeUrl(store.slug, `/products/${encodeURIComponent(product.slug)}`),
           lastModified: product.updated_at,
         })),

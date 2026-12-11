@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:db": "tsx scripts/dev-db.ts",
-    "build": "tsx scripts/test-adsense.ts && next build",
+    "build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && next build",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -30,8 +30,9 @@
     "test:fulfilment": "tsx scripts/test-fulfilment-flow.ts",
     "test:fulfilment:http": "tsx scripts/test-fulfilment-http.ts",
     "test:adsense": "tsx scripts/test-adsense.ts",
-    "test": "npm run typecheck && npm run test:adsense && npm run test:db",
-    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && next build",
+    "test:content": "tsx scripts/test-content-quality.ts",
+    "test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:db",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && next build",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "brand:assets": "tsx scripts/make-brand.ts"
   },
