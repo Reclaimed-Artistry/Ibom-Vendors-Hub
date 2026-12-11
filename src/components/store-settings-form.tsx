@@ -11,6 +11,7 @@ import { requestSubdomainChangeAction, type ActionState } from "@/app/actions/au
 import { AKWA_IBOM_LGAS, AKWA_IBOM_STATE, PROOF_OF_RESIDENCE_TYPES } from "@/lib/akwa-ibom";
 import { Alert, Badge, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { StoreDescriptionBuilder } from "@/components/store-description-builder";
 
 const DAYS: Array<{ key: string; label: string }> = [
   { key: "mon", label: "Monday" },
@@ -108,6 +109,15 @@ export function StoreSettingsForm({ values, categories }: { values: StoreSetting
         <Field label="About your business" htmlFor="store-description" error={state.fieldErrors?.description}>
           <textarea id="store-description" name="description" rows={4} className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
+        <StoreDescriptionBuilder
+          storeName={name}
+          city={currentCity}
+          state={AKWA_IBOM_STATE}
+          categoryNames={selected
+            .map((slug) => categories.find((item) => item.slug === slug)?.name)
+            .filter((value): value is string => Boolean(value))}
+          onApply={setDescription}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Logo (square works best)" htmlFor="logoFile">
             <input id="logoFile" name="logoFile" type="file" accept="image/png,image/jpeg,image/webp" className="input py-2 text-xs" />

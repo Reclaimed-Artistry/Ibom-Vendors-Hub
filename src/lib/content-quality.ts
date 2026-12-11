@@ -20,6 +20,16 @@
 /** Unique merchant prose a listing needs before it is worth putting in the index. */
 export const INDEXABLE_LISTING_PROSE_CHARS = 120;
 
+/**
+ * Length a storefront description should reach to describe a real business
+ * properly. Used only as the target in the vendor description builder — it is
+ * deliberately not an indexing gate, because a storefront with a short
+ * description but live listings is still a genuine, useful page. All 28 live
+ * storefronts currently sit between 22 and 617 characters, so this is the gap
+ * the builder exists to close with the merchant's own words.
+ */
+export const TARGET_STORE_DESCRIPTION_WORDS = 300;
+
 interface ListingProse {
   short_description?: string | null;
   description?: string | null;
