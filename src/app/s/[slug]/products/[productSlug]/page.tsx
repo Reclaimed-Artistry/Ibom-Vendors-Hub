@@ -5,6 +5,7 @@ import { listingCategory } from "@/lib/category-policy";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/json-ld";
 import { NO_INDEX, publicMetadata, seoDescription, storeUrl } from "@/lib/seo";
+import { listingIsIndexable } from "@/lib/content-quality";
 import { breadcrumbStructuredData, productStructuredData } from "@/lib/structured-data";
 import { isPropertyCategory } from "@/lib/property-inspections";
 import Link from "next/link";
@@ -35,7 +36,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: seoDescription(product.short_description || product.description, `${product.name} from ${store.name} in ${store.city || "Akwa Ibom"}. View details and contact this vendor on Ibom Vendors Hub.`),
     url: storeUrl(store.slug, `/products/${encodeURIComponent(product.slug)}`),
     image: firstListingImage(product.images) || store.cover_url || store.logo_url,
-    index: live,
+    // A listing whose only unique words are "Quality watch" is what AdSense means
+    // by low value content. It stays fully browsable and buyable; it simply is not
+    // offered to the index until the merchant writes enough of their own copy.
+    index: live && listingIsIndexable(product),
   });
 }
 

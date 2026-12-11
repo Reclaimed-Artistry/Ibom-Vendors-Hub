@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
 import { Badge, EmptyState, Pagination } from "@/components/ui";
 import { SmartSearch } from "@/components/smart-search";
+import { CategoryGuidePanel } from "@/components/category-guide-panel";
 import { getCategoryBookingProfile, isArtisanCategorySlug } from "@/lib/artisan-bookings";
 
 interface BrowseParams { q?: string; category?: string; sort?: string; kind?: string; page?: string }
@@ -194,9 +195,9 @@ export default async function BrowsePage({
       {products.length === 0 ? (
         <div className="mt-8">
           <EmptyState
-            title="Nothing matched that search"
-            description="Try a different keyword, another category, or browse every vendor on the platform."
-            action={<Link href="/browse" className="btn-primary">Clear filters</Link>}
+            title={sp.q ? "Nothing matched that search" : activeCategory ? `No ${activeCategory.name.toLowerCase()} listings are live yet` : "No listings match those filters"}
+            description={sp.q ? "Try a different keyword, another category, or browse every vendor on the platform." : activeCategory ? "Verified vendors in this trade have not published listings yet. What to check when they do is set out below." : "Try a different filter, or browse every vendor on the platform."}
+            action={<Link href={sp.q ? "/browse" : "/register"} className="btn-primary">{sp.q ? "Clear filters" : "Open a free storefront"}</Link>}
           />
         </div>
       ) : (
@@ -233,6 +234,16 @@ export default async function BrowsePage({
           ))}
         </div>
       )}
+
+      {activeCategory ? (
+        <CategoryGuidePanel
+          slug={activeCategory.slug}
+          name={activeCategory.name}
+          empty={products.length === 0}
+          relatedHref={`/stores?category=${activeCategory.slug}`}
+          relatedLabel={`See ${activeCategory.name.toLowerCase()} vendors in Akwa Ibom →`}
+        />
+      ) : null}
 
       <Pagination page={page} totalPages={totalPages} buildHref={buildHref} />
 

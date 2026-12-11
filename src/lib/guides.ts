@@ -257,9 +257,9 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
     summary:
       "Understand how delivery windows, preparation times, intra-Uyo dispatch, outer-LGA shipping, and shop pickup work when ordering from local businesses.",
     category: "Logistics & Fulfilment",
-    readingTime: "5 min read",
+    readingTime: "7 min read",
     publishedAt: "2026-11-04",
-    updatedAt: "2026-11-28",
+    updatedAt: "2026-12-01",
     audience: "Shoppers & local merchants",
     keyTakeaways: [
       "Vendor dispatch fees reflect the distance between intra-Uyo addresses and outer Akwa Ibom LGAs.",
@@ -290,12 +290,25 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
           "Choosing pickup directly at the merchant's verified Akwa Ibom storefront saves delivery fees and gives you immediate inspection before leaving the premises—especially helpful for multi-tier celebration cakes, tailored outfits needing a final fitting, and delicate glass or electronic equipment.",
         ],
       },
+      {
+        id: "delivery-pin-handover",
+        heading: "How your Delivery PIN protects the handover",
+        paragraphs: [
+          "Whether an order travels by rider across Uyo or is collected at a shop in Ikot Ekpene, the moment that matters is the handover. Every protected checkout order generates a secret 6-digit Delivery PIN that belongs to you alone, and the vendor's payout is held until you confirm that what you ordered has physically arrived or until you collect it and release the PIN yourself.",
+          "Treat the PIN as your inspection window rather than a formality. Open the package, check the quantity and condition against the listing, and confirm it is the item you ordered before you share it. Where practical, inspect a dispatch delivery in the rider's presence and a pickup order before you leave the premises. If something is wrong or missing, contact the vendor through the order first—holding the PIN is what keeps your position strong while the problem is resolved.",
+        ],
+      },
     ],
     faqs: [
       {
         question: "Why do some products show a different delivery fee outside Uyo?",
         answer:
           "Vendors can configure both an intra-city delivery fee and an outer-area delivery rate to accurately cover longer rider or logistics routes across Akwa Ibom State.",
+      },
+      {
+        question: "Should I give a rider my Delivery PIN over the phone before the order arrives?",
+        answer:
+          "No. The PIN is your own confirmation that the order arrived as described, and the vendor is not paid until you release it. Share it only once the item is in your hands and checked, or when you collect the order at the vendor's shop.",
       },
       {
         question: "Can I see the vendor's pickup address before checking out?",
@@ -376,9 +389,9 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
     summary:
       "Essential steps for tenants and land buyers in Akwa Ibom: separating inspection fees from rent or purchase deposits, verifying agent authority, and protecting yourself at viewings.",
     category: "Real Estate Safety",
-    readingTime: "5 min read",
+    readingTime: "7 min read",
     publishedAt: "2026-11-18",
-    updatedAt: "2026-11-28",
+    updatedAt: "2026-12-01",
     audience: "Tenants, homebuyers & commercial renters",
     keyTakeaways: [
       "Always inspect properties physically at an agreed daylight meeting point before paying any rent or purchase deposit.",
@@ -406,12 +419,32 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
           "Verify the agent's written authority from the landlord or registered property owner and inspect original title documents (Deed of Conveyance, Survey Plan, or Certificate of Occupancy for land purchases).",
         ],
       },
+      {
+        id: "red-flags-before-you-pay",
+        heading: "Red flags that should stop a property payment",
+        paragraphs: [
+          "Pressure is the common thread in property fraud across Uyo and the surrounding estates. A genuine agent expects a physical viewing, can name the owner, and is content for you to take the move-in breakdown away and read it. Anyone who needs your money before you have seen the unit is asking you to take a risk they are not taking themselves.",
+          "Treat the following as reasons to walk away from the transaction rather than as quirks to negotiate around:",
+        ],
+        bullets: [
+          "A viewing arranged after dark, or photographs that do not match the unit you are actually shown.",
+          "Any request for payment before a viewing, or for a 'form fee' that is not itemised against rent, caution deposit, agency commission and agreement fee.",
+          "An agent who cannot produce written authority from the owner, or who discourages you from speaking to the landlord directly.",
+          "Rent demanded into a personal account with no connection to the agency named on the listing.",
+          "A price well below comparable units in the same estate, which usually means the property does not exist or is not the agent's to let.",
+        ],
+      },
     ],
     faqs: [
       {
         question: "Does booking an inspection online lock down a house or shop for me?",
         answer:
           "No. Booking an inspection schedules a viewing appointment with the agent; availability, final cost, and tenancy or sale documentation are confirmed directly after physical inspection.",
+      },
+      {
+        question: "Can I pay rent or a purchase deposit through Ibom Vendors Hub?",
+        answer:
+          "No. Property listings here are inquiry-based: you enquire, agree an inspection window, and negotiate directly with the verified agent. The platform does not hold rent or purchase money, so any request to transfer those funds through an unofficial channel is a red flag rather than a convenience.",
       },
       {
         question: "Are property inspection fees refundable if I do not like the unit?",

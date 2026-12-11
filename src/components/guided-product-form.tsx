@@ -11,6 +11,7 @@ import { Alert, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { productGuide, selectionKind, agricultureSelection, descriptionExample, productQuestions } from "@/lib/product-guide";
 import { agricultureFieldRequired } from "@/lib/agriculture";
+import { INDEXABLE_LISTING_PROSE_CHARS, listingProseGap } from "@/lib/content-quality";
 import type { CategoryAttribute } from "@/lib/types";
 
 type Props = Parameters<typeof AdvancedProductForm>[0] & { categorySlug?: string | null };
@@ -33,6 +34,8 @@ export function GuidedProductForm({ product, categorySlug: defaultSlug, category
   const [extra, setExtra] = useState(false);
   const [trackStock, setTrackStock] = useState(product.trackStock);
   const [madeToOrder, setMadeToOrder] = useState(product.madeToOrder);
+  const [description, setDescription] = useState(product.description ?? "");
+  const descriptionGap = listingProseGap({ description });
   const example = descriptionExample(categorySlug, selection);
   // Required property disclosures remain visible. Other category details are optional.
   const visibleFields = attributes.filter(field => {
@@ -91,8 +94,17 @@ export function GuidedProductForm({ product, categorySlug: defaultSlug, category
         </Field>
         {selection === "Other" && !farm && !property ? <Field label="Is it an item or a service?" htmlFor="guide-kind"><select id="guide-kind" className="select" value={kind} onChange={e=>setKind(e.target.value)}><option value="product">An item customers buy</option><option value="service">A service customers book</option></select></Field> : null}
         <Field label="Tell buyers what they will get" htmlFor="guide-description" hint="A few sentences are enough. Use your own details; the example is only a guide.">
-          <textarea id="guide-description" name="description" className="textarea min-h-28" defaultValue={product.description} maxLength={6000} rows={4} placeholder="What is included? What size or quantity? When will it be ready?" />
+          <textarea id="guide-description" name="description" className="textarea min-h-28" value={description} onChange={e=>setDescription(e.target.value)} maxLength={6000} rows={4} placeholder="What is included? What size or quantity? When will it be ready?" />
         </Field>
+        {descriptionGap > 0 ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+            Add about <strong>{descriptionGap}</strong> more characters of your own detail — roughly {INDEXABLE_LISTING_PROSE_CHARS} in total. A listing that only says what the item is called has nothing for a shopper to read, so Google leaves it out of search results. Cover size or quantity, what is included, the material or ingredients, and how long it takes to prepare.
+          </p>
+        ) : (
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+            <strong>Good.</strong> This listing now carries enough of your own detail for Google to show it in search results.
+          </p>
+        )}
         <aside className="rounded-xl border border-brand-100 bg-brand-50/60 p-3 text-xs leading-relaxed text-ink-600"><strong className="text-brand-800">Example:</strong> {example}</aside>
         <Field label={features.inquiryOnly ? "Guide price (₦, optional)" : property ? "Rent / sale price (₦)" : kind === "service" ? "Your price or starting price (₦)" : "Price (₦)"} htmlFor="guide-price" required={!features.inquiryOnly} error={state.fieldErrors?.price}>
           <input id="guide-price" name="price" type="number" min={0} step="0.01" required={!features.inquiryOnly} className="input" defaultValue={product.price} placeholder="e.g. 5000" />
