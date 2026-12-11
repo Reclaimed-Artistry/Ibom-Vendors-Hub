@@ -32,3 +32,6 @@ public/uploads/
 # Cloudflare origin TLS material (generated on the server, never committed)
 caddy/origin.crt
 caddy/origin.key
+
+# Vendor contact details and outreach drafts: PII, never committed (repo is public).
+vendor-outreach/

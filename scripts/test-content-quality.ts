@@ -29,11 +29,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   INDEXABLE_LISTING_PROSE_CHARS,
+  TARGET_STORE_DESCRIPTION_WORDS,
   listingIsIndexable,
   listingProse,
   listingProseGap,
   listingProseLength,
 } from "../src/lib/content-quality";
+import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
 import { MARKETPLACE_GUIDES } from "../src/lib/guides";
 
@@ -265,6 +267,81 @@ async function main() {
   assert.match(vendorForm, /descriptionGap > 0 \? \(/,
     "the vendor form must warn while a listing is too thin and confirm once it clears the gate");
 
+  // --- the storefront description builder must not invent anything -----------
+  // The platform holds almost no facts about its vendors (delivery_areas is
+  // empty for all 28 live storefronts, prep time is the default for 27, 27 have
+  // no reviews), so anything a builder added of its own would be a fabricated
+  // claim about a real, named business published where buyers spend money. The
+  // invariant below is structural: the composed text is the verified opening
+  // sentence plus the merchant's own answers verbatim, and nothing else.
+  const builderContext = {
+    storeName: "FONZY Pygamas",
+    city: "Uyo",
+    state: "Akwa Ibom",
+    categoryNames: ["Fashion & Clothing"],
+  };
+  const factsOnly = composeDescription({}, builderContext);
+  assert.equal(
+    factsOnly,
+    "FONZY Pygamas is a storefront on Ibom Vendors Hub in Uyo, Akwa Ibom. It is listed under Fashion & Clothing.",
+    "with no answers the builder must produce only the store name, city and categories the platform already holds",
+  );
+  for (const claim of ["best", "guarantee", "years of experience", "highest quality", "no. 1", "affordable", "trusted by thousands"]) {
+    assert.ok(!factsOnly.toLowerCase().includes(claim),
+      `the builder must never add an unevidenced claim such as "${claim}"`);
+  }
+
+  const answers = {
+    offering: "I sew ladies' nightwear and pyjamas in cotton and satin, sizes S to XXL",
+    difference: "Everything is cut and sewn by me in Uyo rather than imported.",
+    customers: "Mostly women in Uyo and Ikot Ekpene, plus bulk orders for boutiques.",
+    extra: "I take wholesale orders of 10 pieces and above.",
+  };
+  const composed = composeDescription(answers, builderContext);
+  assert.ok(composed.startsWith(factsOnly),
+    "the opening must stay the platform facts, so merchant answers can be separated from them");
+  assert.deepEqual(
+    composed.slice(factsOnly.length).trim().split("\n\n"),
+    [
+      "I sew ladies' nightwear and pyjamas in cotton and satin, sizes S to XXL.",
+      "Everything is cut and sewn by me in Uyo rather than imported.",
+      "Mostly women in Uyo and Ikot Ekpene, plus bulk orders for boutiques.",
+      "I take wholesale orders of 10 pieces and above.",
+    ],
+    "every paragraph after the opening must be a merchant answer, verbatim, in question order",
+  );
+
+  // Blank and whitespace-only answers are omitted rather than padded out.
+  assert.equal(composeDescription({ offering: "   ", difference: "" }, builderContext), factsOnly,
+    "blank answers must be skipped, not turned into filler sentences");
+  assert.equal(composeDescription({ offering: "  Ready   stock  in  Uyo  " }, builderContext),
+    `${factsOnly} Ready stock in Uyo.`,
+    "the first answer joins the opening sentence, whitespace-collapsed and given one full stop");
+  assert.equal(composeDescription({ difference: "I sew everything myself" }, builderContext),
+    `${factsOnly}\n\nI sew everything myself.`,
+    "later answers become their own paragraphs and are punctuated");
+  assert.equal(composeDescription({ difference: "I sew everything myself." }, builderContext),
+    `${factsOnly}\n\nI sew everything myself.`,
+    "an answer that already ends in a full stop must not gain a second one");
+  assert.ok(composeDescription({ offering: "x".repeat(20) }, { ...builderContext, categoryNames: [] })
+    .includes("is a storefront on Ibom Vendors Hub in Uyo, Akwa Ibom."),
+    "a storefront with no chosen categories still gets a truthful opening");
+
+  assert.ok(TARGET_STORE_DESCRIPTION_WORDS >= 200,
+    "the description target must stay high enough to describe a real business");
+  assert.equal(countWords("I sales quality pygamas in the city of uyo."), 9);
+  assert.equal(countWords("  "), 0, "whitespace is not content");
+  assert.ok(countWords(composed) > countWords(factsOnly),
+    "merchant answers must increase the word count");
+
+  const settingsForm = read("src/components/store-settings-form.tsx");
+  assert.match(settingsForm, /<StoreDescriptionBuilder/,
+    "the store profile form must offer the description builder");
+  assert.ok(!/\{\s*false\s*&&\s*<StoreDescriptionBuilder/.test(settingsForm),
+    "the builder must actually render in the store profile form, not be stubbed out");
+  assert.match(settingsForm, /onApply=\{setDescription\}/,
+    "the builder must write into the merchant's own description field, so they review and save it themselves");
+
   // --- the original editorial content must not be eroded ---------------------
   assert.ok(MARKETPLACE_GUIDES.length >= 6,
     `the guides library is the site's substantial original content; expected at least 6, found ${MARKETPLACE_GUIDES.length}`);
@@ -305,6 +382,7 @@ async function main() {
     + `all ${ACTIVE_CATEGORY_SLUGS.length} active categories carry a substantive editorial panel at their recorded floors, `
     + "empty categories explain the trade instead of rendering a bare box, "
     + "the vendor form measures a live description against the gate, "
+    + "the storefront description builder composes only verified facts plus the merchant's own answers, "
     + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial`,
   );
 }
