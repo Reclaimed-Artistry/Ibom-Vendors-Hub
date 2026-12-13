@@ -4,7 +4,10 @@ import Link from "next/link";
 
 /**
  * Floating WhatsApp button that lets vendors chat the platform admin.
- * Number: +2348110767707
+ *
+ * Number: 07070514047. wa.me only accepts the international form, so the
+ * leading trunk 0 is dropped and Nigeria's 234 dialling code is prepended,
+ * giving 2347070514047. Keep the two in step if the number ever changes.
  */
 export function WhatsAppAdminButton() {
   const text = encodeURIComponent(
@@ -13,7 +16,7 @@ export function WhatsAppAdminButton() {
   );
   return (
     <Link
-      href={`https://wa.me/2348110767707?text=${text}`}
+      href={`https://wa.me/2347070514047?text=${text}`}
       target="_blank"
       rel="noopener noreferrer"
       className="fixed right-4 bottom-4 z-50 rounded-full bg-green-500 px-3 py-2 text-white text-sm font-semibold shadow-lg hover:bg-green-600 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
