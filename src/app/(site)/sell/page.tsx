@@ -85,32 +85,6 @@ export default function SellPage() {
         </div>
       </div>
 
-      <section className="py-10">
-        <h2 className="font-display text-2xl text-ink-900">From onboarding to paid deliveries</h2>
-        <ol className="mt-5 grid gap-4 sm:grid-cols-3">
-          {[
-            [
-              "1. Create & verify your account",
-              "Register your business, choose primary and additional categories, and upload NIN plus proof of residence for 48-hour verification.",
-            ],
-            [
-              "2. Build your structured catalogue",
-              "Upload crisp daylight photos or product videos, configure sizes/variants, set Uyo vs outer-LGA delivery rates, and publish clear descriptions.",
-            ],
-            [
-              "3. Fulfil orders & build ratings",
-              "Share your store URL everywhere, manage production stages or appointments in your vendor dashboard, and collect verified buyer reviews.",
-            ],
-          ].map(([title, text]) => (
-            <li key={title} className="card p-5">
-              <CheckCircle2 className="size-5 text-brand-700" />
-              <h3 className="mt-3 text-sm font-bold text-ink-900">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-ink-600">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
       <section className="rounded-3xl border border-ink-100 bg-white p-6 sm:p-8">
         <h2 className="font-display text-2xl text-ink-900">Storefront workflows for every business model</h2>
         <p className="mt-2 text-sm leading-6 text-ink-600">
@@ -147,6 +121,32 @@ export default function SellPage() {
             <BookOpen className="size-4" /> Read the complete merchant storefront playbook →
           </Link>
         </div>
+      </section>
+
+      <section className="py-10">
+        <h2 className="font-display text-2xl text-ink-900">From onboarding to paid deliveries</h2>
+        <ol className="mt-5 grid gap-4 sm:grid-cols-3">
+          {[
+            [
+              "1. Create & verify your account",
+              "Register your business, choose primary and additional categories, and upload NIN plus proof of residence for 48-hour verification.",
+            ],
+            [
+              "2. Build your structured catalogue",
+              "Upload crisp daylight photos or product videos, configure sizes/variants, set Uyo vs outer-LGA delivery rates, and publish clear descriptions.",
+            ],
+            [
+              "3. Fulfil orders & build ratings",
+              "Share your store URL everywhere, manage production stages or appointments in your vendor dashboard, and collect verified buyer reviews.",
+            ],
+          ].map(([title, text]) => (
+            <li key={title} className="card p-5">
+              <CheckCircle2 className="size-5 text-brand-700" />
+              <h3 className="mt-3 text-sm font-bold text-ink-900">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-ink-600">{text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="py-10">
