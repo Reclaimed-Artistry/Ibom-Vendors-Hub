@@ -35,11 +35,11 @@ export async function SiteHeader() {
           <Link href="/browse" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 sm:flex">
             <Store className="size-4" /> Browse
           </Link>
-          <Link href="/guides" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 md:flex">
-            <BookOpen className="size-4" /> Guides
-          </Link>
           <Link href="/track" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 sm:flex">
             <Truck className="size-4" /> Track
+          </Link>
+          <Link href="/guides" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 md:flex">
+            <BookOpen className="size-4" /> Guides
           </Link>
           <Link
             href={user ? dashboardHref : "/login"}

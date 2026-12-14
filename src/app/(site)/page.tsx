@@ -241,6 +241,55 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Product discovery */}
+      <section className="container-page py-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Products & services</p>
+            <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Discover what our vendors offer</h2>
+          </div>
+          <Link href="/browse" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
+            Explore products & services <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        {featuredProducts.products.length === 0 ? (
+          <div className="mt-7 rounded-2xl border border-dashed border-ink-200 bg-ink-50 p-8 text-center">
+            <p className="font-display text-xl text-ink-900">The shelves are being stocked.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
+              Products and services appear here as soon as approved vendors publish them. Browse the categories above to see what is live right now.
+            </p>
+            <Link href="/browse" className="btn-secondary mt-5 inline-flex">
+              Browse the marketplace
+            </Link>
+          </div>
+        ) : null}
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {featuredProducts.products.map((product) => (
+            <Link key={product.id} href={`/s/${product.store_slug}/products/${product.slug}`} className="group card overflow-hidden">
+              <div className="relative aspect-square overflow-hidden bg-ink-100">
+                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                {product.compare_at_price ? (
+                  <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                    Deal
+                  </span>
+                ) : null}
+              </div>
+              <div className="p-4">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-400">{product.store_name}</p>
+                <p className="mt-1 line-clamp-1 text-sm font-semibold text-ink-900">{product.name}</p>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-sm font-bold text-ink-900">{formatMoney(product.price, "NGN", settings.currency_symbol)}</span>
+                  {product.compare_at_price ? (
+                    <span className="text-xs text-ink-400 line-through">{formatMoney(product.compare_at_price, "NGN", settings.currency_symbol)}</span>
+                  ) : null}
+                </div>
+                {product.kind === "service" ? <p className="mt-1 text-[11px] font-medium text-brand-700">Service · book online</p> : null}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* Featured vendors */}
       <section className="bg-white py-14">
         <div className="container-page">
@@ -290,55 +339,6 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Product discovery */}
-      <section className="container-page py-14">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Products & services</p>
-            <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Discover what our vendors offer</h2>
-          </div>
-          <Link href="/browse" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
-            Explore products & services <ArrowRight className="size-4" />
-          </Link>
-        </div>
-        {featuredProducts.products.length === 0 ? (
-          <div className="mt-7 rounded-2xl border border-dashed border-ink-200 bg-ink-50 p-8 text-center">
-            <p className="font-display text-xl text-ink-900">The shelves are being stocked.</p>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
-              Products and services appear here as soon as approved vendors publish them. Browse the categories above to see what is live right now.
-            </p>
-            <Link href="/browse" className="btn-secondary mt-5 inline-flex">
-              Browse the marketplace
-            </Link>
-          </div>
-        ) : null}
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {featuredProducts.products.map((product) => (
-            <Link key={product.id} href={`/s/${product.store_slug}/products/${product.slug}`} className="group card overflow-hidden">
-              <div className="relative aspect-square overflow-hidden bg-ink-100">
-                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                {product.compare_at_price ? (
-                  <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-                    Deal
-                  </span>
-                ) : null}
-              </div>
-              <div className="p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-400">{product.store_name}</p>
-                <p className="mt-1 line-clamp-1 text-sm font-semibold text-ink-900">{product.name}</p>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-sm font-bold text-ink-900">{formatMoney(product.price, "NGN", settings.currency_symbol)}</span>
-                  {product.compare_at_price ? (
-                    <span className="text-xs text-ink-400 line-through">{formatMoney(product.compare_at_price, "NGN", settings.currency_symbol)}</span>
-                  ) : null}
-                </div>
-                {product.kind === "service" ? <p className="mt-1 text-[11px] font-medium text-brand-700">Service · book online</p> : null}
-              </div>
-            </Link>
-          ))}
         </div>
       </section>
 
