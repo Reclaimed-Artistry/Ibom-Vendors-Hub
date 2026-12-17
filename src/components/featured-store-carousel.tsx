@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-react";
 import { StoreImage } from "@/components/store-image";
-import { DECK_AUTOPLAY_MS, deckInitials, deckOffset, deckPosition, deckTintGradient } from "@/lib/store-deck";
+import { DECK_AUTOPLAY_MS, deckInitials, deckOffset, deckPose, deckTintGradient } from "@/lib/store-deck";
 
 export interface FeaturedStoreSlide {
   id: string;
@@ -61,10 +61,12 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
     >
       <div
         className="ivh-deck relative h-[352px]"
-        // The cards leaning behind the front one ignore pointer events, so a click
-        // on their visible edge lands here and brings that card forward.
+        // The flanking cards ignore pointer events, so a click on either of them
+        // lands here: the left flank steps back, the right flank steps forward.
         onClick={(event) => {
-          if (stores.length > 1 && !(event.target as HTMLElement).closest('[data-pos="0"]')) move(1);
+          if (stores.length < 2 || (event.target as HTMLElement).closest('[data-pos="front"]')) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          move(event.clientX < box.left + box.width / 2 ? -1 : 1);
         }}
       >
         {stores.map((store, position) => {
@@ -75,13 +77,13 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
           return (
             <div
               key={store.id}
-              data-pos={deckPosition(deckOffset(position, active, stores.length))}
+              data-pos={deckPose(deckOffset(position, active, stores.length), stores.length)}
               role="group"
               aria-roledescription="slide"
               aria-label={`${position + 1} of ${stores.length}: ${store.name}`}
               aria-hidden={!isActive}
               inert={!isActive}
-              className="ivh-deck-card absolute inset-0 min-w-0 overflow-hidden rounded-[26px] border border-white/15 bg-ink-800/75 shadow-[0_34px_70px_-34px_rgba(0,0,0,0.85)] backdrop-blur-md"
+              className="ivh-deck-card absolute inset-y-0 left-[4%] right-[4%] min-w-0 overflow-hidden rounded-[26px] border border-white/15 bg-ink-800/75 shadow-[0_34px_70px_-34px_rgba(0,0,0,0.85)] backdrop-blur-md sm:left-[8%] sm:right-[8%]"
             >
               <Link href={`/s/${store.slug}`} tabIndex={isActive ? 0 : -1} className="group/deck flex h-full min-w-0 flex-col">
                 <div className="relative h-[156px] shrink-0 overflow-hidden" style={{ background: tint }}>
@@ -122,8 +124,9 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
                     <span className="inline-flex items-center gap-1 rounded-lg border border-gold-300/30 bg-gold-500/10 px-2.5 py-1 text-[11.5px] font-bold text-gold-300">
                       <Star className="size-3.5 fill-current" />{store.rating_avg || "New"}
                     </span>
-                    <span className="ml-auto inline-flex items-center gap-1.5 text-xs font-bold text-brand-300">
-                      View storefront <ArrowRight className="size-3.5 transition-transform duration-200 motion-reduce:transition-none group-hover/deck:translate-x-0.5" />
+                    <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-brand-300">
+                      <span className="hidden sm:inline">View storefront</span>
+                      <ArrowRight className="size-3.5 transition-transform duration-200 motion-reduce:transition-none group-hover/deck:translate-x-0.5" />
                     </span>
                   </div>
                 </div>
@@ -162,7 +165,7 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
               <ChevronRight className="size-4" />
             </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-ink-300">Select a card behind the front one to bring it forward</p>
+          <p className="mt-2 text-center text-[11px] text-ink-300">Select a card on either side to bring it forward</p>
         </>
       ) : null}
     </section>

@@ -1,5 +1,5 @@
 /**
- * Pure presentation logic for the homepage hero's stacked storefront deck.
+ * Pure presentation logic for the homepage hero's cascading storefront deck.
  * Deterministic by design: a storefront must keep the same tint and initials on
  * every render, or its card would change colour between navigations.
  */
@@ -33,15 +33,23 @@ export function deckInitials(name: string) {
   return `${(words[0] ?? "I")[0]}${words[1]?.[0] ?? ""}`.toUpperCase();
 }
 
+/** The five poses a card can take in the cascade. */
+export type DeckPose = "front" | "next" | "prev" | "x-next" | "x-prev";
+
 /**
- * Front card plus the two leaning behind it; every other card is parked out of
- * sight so a long deck never costs more than three composited layers.
+ * Cascade: the front card is flanked by the storefronts either side of it, both
+ * leaning back, so a visitor sees where they have come from and where they are
+ * going. Every other card parks on the side it will next enter from, which keeps
+ * anything travelling across the back of the front card invisible.
+ *
+ * A two-card deck has no left neighbour: the one other storefront is both the
+ * previous and the next, and it can only occupy one side.
  */
-export function deckPosition(offset: number) {
-  if (offset === 0) return "0";
-  if (offset === 1) return "1";
-  if (offset === 2) return "2";
-  return "x";
+export function deckPose(offset: number, total: number): DeckPose {
+  if (total <= 1 || offset === 0) return "front";
+  if (offset === 1) return "next";
+  if (offset === total - 1) return "prev";
+  return offset * 2 <= total ? "x-next" : "x-prev";
 }
 
 /** How far a card sits from the front of the deck, wrapping around. */

@@ -221,8 +221,14 @@
 }
 
 /* === FEATURED STORE DECK (homepage hero carousel) ===
-   Cards stack in 3D: the active storefront sits square and lit, the next two lean
-   back behind it. Everything else is parked out of sight and hidden from compositing. */
+   A cascade: the active storefront sits square and lit in front, with the
+   storefront before it leaning back on the left and the one after it leaning
+   back on the right. Everything else parks on the side it will next enter from,
+   so no card ever travels across the back of the front one.
+
+   The horizontal offsets are percentages of the card, which is inset from its
+   column (see left/right on .ivh-deck-card), so the flanking cards stay inside
+   the hero grid's 48px gap and never reach the headline beside them. */
 .ivh-deck {
   perspective: 1400px;
   perspective-origin: 50% 42%;
@@ -237,13 +243,13 @@
     visibility 0s linear 620ms;
 }
 
-/* Only the front card takes pointer events, so a click on the visible edge of a
-   card behind it reaches the deck and brings that card forward. */
-.ivh-deck-card:not([data-pos="0"]) {
+/* Only the front card takes pointer events, so a click on either flank reaches
+   the deck and brings that side forward. */
+.ivh-deck-card:not([data-pos="front"]) {
   pointer-events: none;
 }
 
-.ivh-deck-card[data-pos="0"] {
+.ivh-deck-card[data-pos="front"] {
   transform: translate3d(0, 0, 0) scale(1) rotateY(0deg);
   opacity: 1;
   z-index: 30;
@@ -251,29 +257,48 @@
   transition-delay: 0s;
 }
 
-.ivh-deck-card[data-pos="1"] {
-  transform: translate3d(6.5%, 10px, -110px) scale(0.945) rotateY(-9deg);
-  opacity: 0.62;
+/* The two flanks are exact mirrors of each other. */
+.ivh-deck-card[data-pos="prev"] {
+  transform: translate3d(-20%, 14px, -130px) scale(0.93) rotateY(9deg);
+  opacity: 0.6;
   z-index: 20;
   visibility: visible;
   filter: brightness(0.72) saturate(0.85);
   transition-delay: 0s;
 }
 
-.ivh-deck-card[data-pos="2"] {
-  transform: translate3d(12%, 20px, -215px) scale(0.895) rotateY(-13deg);
-  opacity: 0.3;
-  z-index: 10;
+.ivh-deck-card[data-pos="next"] {
+  transform: translate3d(20%, 14px, -130px) scale(0.93) rotateY(-9deg);
+  opacity: 0.6;
+  z-index: 20;
   visibility: visible;
-  filter: brightness(0.55) saturate(0.7);
+  filter: brightness(0.72) saturate(0.85);
   transition-delay: 0s;
 }
 
-.ivh-deck-card[data-pos="x"] {
-  transform: translate3d(16%, 28px, -320px) scale(0.85) rotateY(-16deg);
+.ivh-deck-card[data-pos="x-prev"] {
+  transform: translate3d(-26%, 26px, -320px) scale(0.86) rotateY(12deg);
   opacity: 0;
   z-index: 1;
   visibility: hidden;
+}
+
+.ivh-deck-card[data-pos="x-next"] {
+  transform: translate3d(26%, 26px, -320px) scale(0.86) rotateY(-12deg);
+  opacity: 0;
+  z-index: 1;
+  visibility: hidden;
+}
+
+/* Open the fan out a little once there is room beside the headline. */
+@media (min-width: 40rem) {
+  .ivh-deck-card[data-pos="prev"] {
+    transform: translate3d(-20%, 16px, -140px) scale(0.93) rotateY(11deg);
+  }
+
+  .ivh-deck-card[data-pos="next"] {
+    transform: translate3d(20%, 16px, -140px) scale(0.93) rotateY(-11deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
