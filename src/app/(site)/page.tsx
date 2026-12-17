@@ -211,36 +211,6 @@ export default async function HomePage() {
 
       <ChristmasHolidayShowcase />
 
-      {/* Categories */}
-      <section className="container-page py-14">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Shop by category</p>
-            <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Built for how Akwa Ibom does business</h2>
-          </div>
-          <Link href="/browse" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
-            Explore everything <ArrowRight className="size-4" />
-          </Link>
-        </div>
-        <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((category) => {
-            return (
-              <Link
-                key={category.id}
-                href={`/browse?category=${category.slug}`}
-                className="group card flex items-center gap-4 rounded-2xl border-ink-100 bg-gradient-to-br from-white to-brand-50/40 p-4 transition-all duration-300 hover:border-brand-200 hover:shadow-[0_12px_30px_-18px_rgba(55,65,45,0.4)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700"
-              >
-                <CategoryIcon name={category.icon} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-ink-900">{category.name}</p>
-                  <p className="mt-0.5 text-xs text-ink-400">{category.store_count} vendor{category.store_count === 1 ? "" : "s"}</p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Product discovery */}
       <section className="container-page py-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -287,6 +257,36 @@ export default async function HomePage() {
               </div>
             </Link>
           ))}
+        </div>
+      </section>
+
+      {/* Categories */}
+      <section className="container-page py-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Shop by category</p>
+            <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Built for how Akwa Ibom does business</h2>
+          </div>
+          <Link href="/browse" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
+            Explore everything <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {categories.map((category) => {
+            return (
+              <Link
+                key={category.id}
+                href={`/browse?category=${category.slug}`}
+                className="group card flex items-center gap-4 rounded-2xl border-ink-100 bg-gradient-to-br from-white to-brand-50/40 p-4 transition-all duration-300 hover:border-brand-200 hover:shadow-[0_12px_30px_-18px_rgba(55,65,45,0.4)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700"
+              >
+                <CategoryIcon name={category.icon} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-900">{category.name}</p>
+                  <p className="mt-0.5 text-xs text-ink-400">{category.store_count} vendor{category.store_count === 1 ? "" : "s"}</p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
