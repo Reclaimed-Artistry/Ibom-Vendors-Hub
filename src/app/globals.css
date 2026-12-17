@@ -220,6 +220,69 @@
   animation-play-state: paused;
 }
 
+/* === FEATURED STORE DECK (homepage hero carousel) ===
+   Cards stack in 3D: the active storefront sits square and lit, the next two lean
+   back behind it. Everything else is parked out of sight and hidden from compositing. */
+.ivh-deck {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+}
+
+.ivh-deck-card {
+  transform-style: preserve-3d;
+  transition:
+    transform 620ms cubic-bezier(0.22, 0.68, 0.3, 1),
+    opacity 520ms ease,
+    filter 520ms ease,
+    visibility 0s linear 620ms;
+}
+
+/* Only the front card takes pointer events, so a click on the visible edge of a
+   card behind it reaches the deck and brings that card forward. */
+.ivh-deck-card:not([data-pos="0"]) {
+  pointer-events: none;
+}
+
+.ivh-deck-card[data-pos="0"] {
+  transform: translate3d(0, 0, 0) scale(1) rotateY(0deg);
+  opacity: 1;
+  z-index: 30;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.ivh-deck-card[data-pos="1"] {
+  transform: translate3d(6.5%, 10px, -110px) scale(0.945) rotateY(-9deg);
+  opacity: 0.62;
+  z-index: 20;
+  visibility: visible;
+  filter: brightness(0.72) saturate(0.85);
+  transition-delay: 0s;
+}
+
+.ivh-deck-card[data-pos="2"] {
+  transform: translate3d(12%, 20px, -215px) scale(0.895) rotateY(-13deg);
+  opacity: 0.3;
+  z-index: 10;
+  visibility: visible;
+  filter: brightness(0.55) saturate(0.7);
+  transition-delay: 0s;
+}
+
+.ivh-deck-card[data-pos="x"] {
+  transform: translate3d(16%, 28px, -320px) scale(0.85) rotateY(-16deg);
+  opacity: 0;
+  z-index: 1;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ivh-deck-card {
+    transition: none;
+  }
+}
+/* === END FEATURED STORE DECK === */
+
 /* === SEASONAL: CHRISTMAS THEME (safe to remove after holidays) === */
 @keyframes ivh-xmas-twinkle {
   0%, 100% {
