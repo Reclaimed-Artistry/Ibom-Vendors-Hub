@@ -1,15 +1,18 @@
 import type { MetadataRoute } from "next";
 import { withPublic } from "@/lib/db";
-import { listingIsIndexable } from "@/lib/content-quality";
+import { listingIsIndexable, shadowDuplicateSlugs } from "@/lib/content-quality";
 import { MARKETPLACE_GUIDES } from "@/lib/guides";
 import { crawlerContext, listingCanonical, siteUrl, storeUrl } from "@/lib/seo";
 
 interface SitemapStore { id: string; slug: string; updated_at: string | Date }
 interface SitemapProduct {
   slug: string;
+  name: string;
   updated_at: string | Date;
+  created_at: string | Date;
   short_description: string | null;
   description: string | null;
+  image_count: number;
 }
 
 /** One sitemap per origin: never put unverified cross-host URLs in an XML file. */
@@ -25,7 +28,9 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       );
       if (!store) return [];
       const products = await db.query<SitemapProduct>(
-        `select p.slug, p.short_description, p.description, greatest(p.updated_at, s.updated_at) as updated_at
+        `select p.slug, p.name, p.short_description, p.description, p.created_at,
+                (select count(*)::int from product_images pi where pi.product_id = p.id) as image_count,
+                greatest(p.updated_at, s.updated_at) as updated_at
            from products p join stores s on s.id = p.store_id
           where p.store_id = $1 and p.is_available and store_is_live(s.id)
           order by p.slug`,
@@ -33,8 +38,14 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       );
       if (products.length === 0) return [];
       // Mirror the per-listing robots decision: a page we ask Google not to index
-      // must not also be offered to it through the sitemap.
-      const indexable = products.filter((product) => listingIsIndexable(product));
+      // must not also be offered to it through the sitemap. Two gates apply — the
+      // listing needs enough of its own words, and it must not repeat a better
+      // sibling in the same store. Both are computed over the whole store at once,
+      // which is why the query above is not paginated.
+      const duplicates = shadowDuplicateSlugs(products);
+      const indexable = products.filter(
+        (product) => listingIsIndexable(product) && !duplicates.has(product.slug),
+      );
       return [
         { url: storeUrl(store.slug), lastModified: store.updated_at },
         { url: storeUrl(store.slug, "/products") },

@@ -11,11 +11,11 @@ import { Alert, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { productGuide, selectionKind, agricultureSelection, descriptionExample, productQuestions } from "@/lib/product-guide";
 import { agricultureFieldRequired } from "@/lib/agriculture";
-import { INDEXABLE_LISTING_PROSE_CHARS, listingProseGap } from "@/lib/content-quality";
+import { INDEXABLE_LISTING_PROSE_CHARS, listingProseGap, normaliseListingName } from "@/lib/content-quality";
 import type { CategoryAttribute } from "@/lib/types";
 
 type Props = Parameters<typeof AdvancedProductForm>[0] & { categorySlug?: string | null };
-export function GuidedProductForm({ product, categorySlug: defaultSlug, categoryName: defaultName, attributes: defaultAttributes, features: defaultFeatures, marketplaceCategories, businessCategoryIds }: Props) {
+export function GuidedProductForm({ product, categorySlug: defaultSlug, categoryName: defaultName, attributes: defaultAttributes, features: defaultFeatures, marketplaceCategories, businessCategoryIds, siblingListings }: Props) {
   const [marketplaceCategoryId, setMarketplaceCategoryId] = useState(product.marketplaceCategoryId ?? "");
   const category = marketplaceCategories.find(item => item.id === marketplaceCategoryId);
   const categorySlug = category?.slug ?? defaultSlug;
@@ -36,6 +36,14 @@ export function GuidedProductForm({ product, categorySlug: defaultSlug, category
   const [madeToOrder, setMadeToOrder] = useState(product.madeToOrder);
   const [description, setDescription] = useState(product.description ?? "");
   const descriptionGap = listingProseGap({ description });
+  // Two pages carrying the same words are one page to Google, and the duplicate
+  // gate in src/lib/content-quality.ts keeps only the better-written one in
+  // search. Warn before the merchant creates the second page, not after.
+  const [nameDraft, setNameDraft] = useState(product.name ?? "");
+  const typedName = normaliseListingName(nameDraft);
+  const nameClashes = typedName
+    ? (siblingListings ?? []).filter((sibling) => normaliseListingName(sibling.name) === typedName)
+    : [];
   const example = descriptionExample(categorySlug, selection);
   // Required property disclosures remain visible. Other category details are optional.
   const visibleFields = attributes.filter(field => {
@@ -90,8 +98,13 @@ export function GuidedProductForm({ product, categorySlug: defaultSlug, category
       <section className="card card-pad space-y-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">2 · Tell buyers about it</p>
         <Field label="What is its name?" htmlFor="guide-name" required error={state.fieldErrors?.name}>
-          <input id="guide-name" name="name" className="input" defaultValue={product.name} required minLength={2} maxLength={160} placeholder={`e.g. ${selection === "Other" ? "Give your item a clear name" : selection}`} />
+          <input id="guide-name" name="name" className="input" defaultValue={product.name} onChange={e=>setNameDraft(e.target.value)} required minLength={2} maxLength={160} placeholder={`e.g. ${selection === "Other" ? "Give your item a clear name" : selection}`} />
         </Field>
+        {nameClashes.length > 0 ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+            You already have {nameClashes.length} listing{nameClashes.length === 1 ? "" : "s"} in this store called <strong>{nameDraft.trim()}</strong>. Google reads two pages with the same words as one page, so only the better-written one appears in search and the other is left out. Say what makes this one different — the size, colour, material, location or what is included — or edit the listing you already have instead of adding another.
+          </p>
+        ) : null}
         {selection === "Other" && !farm && !property ? <Field label="Is it an item or a service?" htmlFor="guide-kind"><select id="guide-kind" className="select" value={kind} onChange={e=>setKind(e.target.value)}><option value="product">An item customers buy</option><option value="service">A service customers book</option></select></Field> : null}
         <Field label="Tell buyers what they will get" htmlFor="guide-description" hint="A few sentences are enough. Use your own details; the example is only a guide.">
           <textarea id="guide-description" name="description" className="textarea min-h-28" value={description} onChange={e=>setDescription(e.target.value)} maxLength={6000} rows={4} placeholder="What is included? What size or quantity? When will it be ready?" />

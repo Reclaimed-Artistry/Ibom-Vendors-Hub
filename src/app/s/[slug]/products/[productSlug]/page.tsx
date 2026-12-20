@@ -5,13 +5,13 @@ import { listingCategory } from "@/lib/category-policy";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/json-ld";
 import { NO_INDEX, publicMetadata, seoDescription, storeUrl } from "@/lib/seo";
-import { listingIsIndexable } from "@/lib/content-quality";
+import { isShadowDuplicate, listingIsIndexable } from "@/lib/content-quality";
 import { breadcrumbStructuredData, productStructuredData } from "@/lib/structured-data";
 import { isPropertyCategory } from "@/lib/property-inspections";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, Clock, Package, ShieldCheck, Star } from "lucide-react";
-import { getStoreProduct, getStoreReviews, resolveStore } from "@/lib/storefront";
+import { getStoreListingPeers, getStoreProduct, getStoreReviews, resolveStore } from "@/lib/storefront";
 import { getSettings } from "@/lib/settings";
 import { storeBase } from "@/lib/storefront-base";
 import { formatMoney, formatDate } from "@/lib/utils";
@@ -31,15 +31,27 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!store) return { title: "Store not found", robots: NO_INDEX };
   const product = await getStoreProduct(store.id, productSlug);
   if (!product) return { title: "Listing not found", robots: NO_INDEX };
+  // Nine pages titled "Pygamas/ Nighties" that differ only by which photos were
+  // uploaded are nine near-identical pages on one subdomain, which is what a
+  // reviewer means by a site padding its own index. Only the best representative
+  // of a same-named group is offered to Google; the rest stay fully browsable and
+  // buyable, exactly as a listing below the prose gate does.
+  const duplicate = isShadowDuplicate(product, await getStoreListingPeers(store.id));
+  // A property listing's street is merchant-supplied and is precisely what tells
+  // four flats all named "Self-contained" apart, so it belongs in the title.
+  const location = product.attributes?.property_location;
+  const distinguisher = typeof location === "string" && location.trim()
+    ? seoDescription(location.trim(), "", 40)
+    : "";
   return publicMetadata({
-    title: `${product.name} | ${store.name} · Ibom Vendors Hub`,
+    title: `${product.name}${distinguisher ? ` — ${distinguisher}` : ""} | ${store.name} · Ibom Vendors Hub`,
     description: seoDescription(product.short_description || product.description, `${product.name} from ${store.name} in ${store.city || "Akwa Ibom"}. View details and contact this vendor on Ibom Vendors Hub.`),
     url: storeUrl(store.slug, `/products/${encodeURIComponent(product.slug)}`),
     image: firstListingImage(product.images) || store.cover_url || store.logo_url,
     // A listing whose only unique words are "Quality watch" is what AdSense means
     // by low value content. It stays fully browsable and buyable; it simply is not
     // offered to the index until the merchant writes enough of their own copy.
-    index: live && listingIsIndexable(product),
+    index: live && listingIsIndexable(product) && !duplicate,
   });
 }
 

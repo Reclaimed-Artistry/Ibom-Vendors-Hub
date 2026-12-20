@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { requireActiveVendorContext } from "@/lib/auth";
-import { getStoreCategories } from "@/lib/storefront";
+import { getStoreCategories, getStoreListingPeers } from "@/lib/storefront";
 import { systemDb } from "@/lib/db";
 import { storeBase } from "@/lib/storefront-base";
 import { Alert, PageHeader } from "@/components/ui";
@@ -60,6 +60,11 @@ export default async function EditProductPage({
     slug: string;
   }>(`select * from products where id = $1 and store_id = $2`, [id, store.id]);
   if (!product) notFound();
+  // The store's other live listings, excluding this one, so the guided form can
+  // warn before a merchant renames this listing onto one they already have.
+  const siblingListings = (await getStoreListingPeers(store.id))
+    .filter((listing) => listing.slug !== product.slug)
+    .map((listing) => ({ name: listing.name }));
   const category = businessCategories.find(item => item.id === product.marketplace_category_id) ?? primaryCategory;
   const marketplaceCategories = category && !availableCategories.some(item => item.id === category.id) ? [...availableCategories, category] : availableCategories;
 
@@ -139,6 +144,7 @@ export default async function EditProductPage({
           categories={categories}
           marketplaceCategories={marketplaceCategories}
           businessCategoryIds={businessCategories.map(item => item.id)}
+          siblingListings={siblingListings}
         />
       </div>
       <div className="mt-6 rounded-2xl border border-red-100 bg-white p-4">

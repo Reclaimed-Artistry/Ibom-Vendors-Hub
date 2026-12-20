@@ -2,6 +2,7 @@ import { BUSINESS_CATEGORIES_SQL, BUSINESS_CATEGORY_NAMES_SQL } from "@/lib/busi
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { withPublic, systemDb } from "@/lib/db";
+import type { DuplicateCheckListing } from "@/lib/content-quality";
 import type { Product, Store, StoreCategory } from "@/lib/types";
 
 export interface StoreResolution {
@@ -145,6 +146,25 @@ export async function getStoreProducts(query: ProductQuery): Promise<{ products:
     return { products: rows, total: count.count };
   });
 }
+
+/**
+ * Every live listing in one store, narrowed to the fields the duplicate-listing
+ * check reads. Deciding which of several same-named listings represents a store
+ * in the index needs the whole store, not one page of it, so this deliberately
+ * does not use the paginated getStoreProducts().
+ */
+export const getStoreListingPeers = cache(async (storeId: string): Promise<DuplicateCheckListing[]> => {
+  return withPublic(async (db) =>
+    db.query<DuplicateCheckListing>(
+      `select p.slug, p.name, p.short_description, p.description, p.created_at,
+              (select count(*)::int from product_images pi where pi.product_id = p.id) as image_count
+         from products p join stores s on s.id = p.store_id
+        where p.store_id = $1 and p.is_available and store_is_live(s.id)
+        order by p.slug`,
+      [storeId],
+    ),
+  );
+});
 
 export const getStoreProduct = cache(async (storeId: string, productSlug: string): Promise<Product | null> => {
   return withPublic(async (db) =>
