@@ -6,6 +6,7 @@ import { breadcrumbStructuredData } from "@/lib/structured-data";
 import Link from "next/link";
 import { CheckCircle2, ClipboardCheck, Search, SlidersHorizontal } from "lucide-react";
 import { getCategoriesWithCounts, searchMarketplace } from "@/lib/storefront";
+import { discoverableCategories } from "@/lib/category-discovery";
 import { getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
 import { Badge, EmptyState, Pagination } from "@/components/ui";
@@ -53,6 +54,11 @@ export default async function BrowsePage({
   ]);
 
   const activeCategory = categories.find((category) => category.slug === sp.category);
+  // Badges only: a category with no live vendor is not an invitation to click.
+  // activeCategory above and the h1 lookup still search the full list, so a
+  // vendor-less category reached by its own URL keeps its heading, breadcrumb
+  // and editorial panel.
+  const visibleCategories = discoverableCategories(categories, sp.category);
   const totalPages = Math.max(Math.ceil(total / limit), 1);
   const buildHref = (nextPage: number) => {
     const params = new URLSearchParams();
@@ -97,7 +103,7 @@ export default async function BrowsePage({
         <Link href="/browse" className={`badge ${!sp.category ? "bg-brand-800 text-white" : "bg-white text-ink-600 border border-ink-200"}`}>
           All categories
         </Link>
-        {categories.map((category) => (
+        {visibleCategories.map((category) => (
           <Link
             key={category.id}
             href={`/browse?category=${category.slug}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`}

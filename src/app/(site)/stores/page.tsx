@@ -6,6 +6,7 @@ import { StoreImage } from "@/components/store-image";
 import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import { getCategoriesWithCounts, getMarketplaceStores } from "@/lib/storefront";
+import { discoverableCategories } from "@/lib/category-discovery";
 import { EmptyState, Pagination, Badge } from "@/components/ui";
 import { CategoryGuidePanel } from "@/components/category-guide-panel";
 import { truncate } from "@/lib/utils";
@@ -40,6 +41,10 @@ export default async function StoresPage({
     getCategoriesWithCounts(),
   ]);
   const activeCategory = categories.find((category) => category.slug === sp.category);
+  // Badges only: a category with no live vendor is not an invitation to click.
+  // activeCategory above still searches the full list, so a vendor-less category
+  // reached by its own URL keeps its heading, breadcrumb and editorial panel.
+  const visibleCategories = discoverableCategories(categories, sp.category);
   const totalPages = Math.max(Math.ceil(total / limit), 1);
 
   return (
@@ -55,7 +60,7 @@ export default async function StoresPage({
 
       <div className="mt-6 flex flex-wrap gap-2">
         <Link href="/stores" className={`badge ${!sp.category ? "bg-brand-800 text-white" : "border border-ink-200 bg-white text-ink-600"}`}>All vendors</Link>
-        {categories.map((category) => (
+        {visibleCategories.map((category) => (
           <Link key={category.id} href={`/stores?category=${category.slug}`} className={`badge ${sp.category === category.slug ? "bg-brand-800 text-white" : "border border-ink-200 bg-white text-ink-600"}`}>
             {category.name}
           </Link>

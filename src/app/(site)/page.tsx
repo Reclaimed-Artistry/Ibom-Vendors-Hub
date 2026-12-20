@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getCategoriesWithCounts, getMarketplaceHighlights, searchMarketplace } from "@/lib/storefront";
+import { discoverableCategories } from "@/lib/category-discovery";
 import { getSettings } from "@/lib/settings";
 import { MARKETPLACE_GUIDES } from "@/lib/guides";
 import { formatMoney, truncate } from "@/lib/utils";
@@ -47,6 +48,12 @@ export default async function HomePage() {
     getMarketplaceHighlights(),
     searchMarketplace({ showcaseAll: true }),
   ]);
+
+  // Buyer tiles below use this filtered list; the hero "Categories" stat and the
+  // "across N categories" line keep the full taxonomy, because "31 categories" is
+  // a true claim about the platform and a merchant reading it should see their
+  // trade counted even before anyone has joined it.
+  const visibleCategories = discoverableCategories(categories);
 
   const featuredSlides = highlights.featured.map((store) => ({
     id: store.id, slug: store.slug, name: store.name,
@@ -272,7 +279,7 @@ export default async function HomePage() {
           </Link>
         </div>
         <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((category) => {
+          {visibleCategories.map((category) => {
             return (
               <Link
                 key={category.id}

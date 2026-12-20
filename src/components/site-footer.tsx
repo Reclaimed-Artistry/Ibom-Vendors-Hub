@@ -4,6 +4,7 @@ import { ChristmasFooterGreeting } from "@/components/christmas-theme";
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { getCategoriesWithCounts } from "@/lib/storefront";
+import { discoverableCategories } from "@/lib/category-discovery";
 import { normalisePhone } from "@/lib/utils";
 
 export async function SiteFooter() {
@@ -47,7 +48,7 @@ export async function SiteFooter() {
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-400">Categories</h3>
           <ul className="mt-3 space-y-2 text-sm text-ink-600">
-            {categories.slice(0, 5).map((category) => (
+            {discoverableCategories(categories).slice(0, 5).map((category) => (
               <li key={category.id}>
                 <Link className="hover:text-brand-800" href={`/browse?category=${category.slug}`}>
                   {category.name}

@@ -16,6 +16,14 @@
  *      link from the main navigation. The fix is the editorial layer in
  *      src/lib/category-guides.ts. If a category is added without an entry, or
  *      an entry is thinned out, that page goes low-value again.
+ *   3. Twelve of those categories had no live vendor at all, yet every
+ *      navigation surface still linked to them, so a buyer one click from the
+ *      homepage was handed a tile reading "0 vendors". The fix is
+ *      src/lib/category-discovery.ts, which hides them from discovery lists
+ *      while leaving the category page, its editorial panel and the merchant
+ *      picker untouched. If a surface reverts to the unfiltered list, or the
+ *      picker starts filtering, the dead ends come back — or a trade can never
+ *      gain its first vendor.
  *
  * The floors below are recorded at the values the content actually has. They are
  * not aspirational targets: they exist so that deleting copy cannot pass
@@ -37,6 +45,7 @@ import {
 } from "../src/lib/content-quality";
 import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
+import { discoverableCategories } from "../src/lib/category-discovery";
 import { MARKETPLACE_GUIDES } from "../src/lib/guides";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -259,6 +268,53 @@ async function main() {
   assert.match(stores, /empty=\{stores\.length === 0\}/,
     "the stores panel must be told when a category has no storefronts");
 
+  // --- discovery lists must not advertise a category with no vendor ----------
+  // 12 of the 31 active categories had not one live storefront behind them, so
+  // every navigation surface offered a link labelled "0 vendors" that led to a
+  // page with nothing to buy. discoverableCategories() hides those from buyers.
+  // Two invariants matter: every buyer-facing surface applies the filter, and
+  // the merchant picker never does — a trade hidden from onboarding can never
+  // gain its first vendor, which would make the emptiness permanent.
+  const stocked = { slug: "fashion-clothing", store_count: 11 };
+  const emptyTrade = { slug: "hotels-shortlets", store_count: 0 };
+  assert.deepEqual(discoverableCategories([stocked, emptyTrade]), [stocked],
+    "a category with no live vendor must leave buyer-facing discovery lists");
+  assert.deepEqual(discoverableCategories([stocked, emptyTrade], emptyTrade.slug), [stocked, emptyTrade],
+    "the active category must stay, so a filtered page never loses its own highlighted badge");
+  assert.deepEqual(discoverableCategories([stocked, emptyTrade], "slug-that-was-deleted"), [stocked],
+    "an unknown active slug must not smuggle an empty category back in");
+  assert.deepEqual(discoverableCategories([]), [], "no categories, no crash");
+  const inOrder = [emptyTrade, stocked, { slug: "food-restaurants", store_count: 9 }];
+  assert.deepEqual(discoverableCategories(inOrder).map((category) => category.slug),
+    ["fashion-clothing", "food-restaurants"], "the database sort order must survive the filter");
+  assert.deepEqual(inOrder, [emptyTrade, stocked, { slug: "food-restaurants", store_count: 9 }],
+    "the filter must not mutate the caller's array");
+
+  // Each pattern below matches the live call site, not merely an import, so
+  // reverting one surface to the unfiltered list fails the guard.
+  for (const [label, path, pattern] of [
+    ["homepage tiles", "src/app/(site)/page.tsx", /const visibleCategories = discoverableCategories\(categories\);[\s\S]*\{visibleCategories\.map\(\(category\) => \{/],
+    ["browse badges", "src/app/(site)/browse/page.tsx", /discoverableCategories\(categories, sp\.category\)[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
+    ["stores badges", "src/app/(site)/stores/page.tsx", /discoverableCategories\(categories, sp\.category\)[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
+    ["footer links", "src/components/site-footer.tsx", /discoverableCategories\(categories\)\.slice\(0, 5\)\.map/],
+  ] as const) {
+    assert.match(read(path), pattern, `${label} must list only categories that have a live vendor`);
+  }
+
+  assert.ok(!read("src/app/(auth)/register/page.tsx").includes("discoverableCategories"),
+    "the merchant category picker must never be filtered");
+  assert.ok(!read("src/app/vendor/store/page.tsx").includes("discoverableCategories"),
+    "the vendor store profile must keep every category selectable");
+
+  // The page behind a hidden category keeps its identity, so a direct visit or a
+  // crawl still lands on the editorial panel rather than a bare empty box.
+  assert.match(browse, /const activeCategory = categories\.find\(\(category\) => category\.slug === sp\.category\);/,
+    "the browse page must resolve its active category from the unfiltered list");
+  assert.match(stores, /const activeCategory = categories\.find\(\(category\) => category\.slug === sp\.category\);/,
+    "the stores page must resolve its active category from the unfiltered list");
+  assert.match(read("src/app/(site)/page.tsx"), /\{categories\.length\}/,
+    "the hero category stat must keep counting the full taxonomy, not the filtered list");
+
   const vendorForm = read("src/components/guided-product-form.tsx");
   assert.match(vendorForm, /listingProseGap\(\{\s*description\s*\}\)/,
     "the vendor form must measure the merchant's live description against the gate");
@@ -381,6 +437,7 @@ async function main() {
     + "(and the sitemap agrees), "
     + `all ${ACTIVE_CATEGORY_SLUGS.length} active categories carry a substantive editorial panel at their recorded floors, `
     + "empty categories explain the trade instead of rendering a bare box, "
+    + "buyer discovery lists skip categories with no live vendor while the merchant picker keeps all of them, "
     + "the vendor form measures a live description against the gate, "
     + "the storefront description builder composes only verified facts plus the merchant's own answers, "
     + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial`,
