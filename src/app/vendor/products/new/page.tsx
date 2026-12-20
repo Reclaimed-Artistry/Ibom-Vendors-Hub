@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveVendorContext } from "@/lib/auth";
-import { getStoreCategories } from "@/lib/storefront";
+import { getStoreCategories, getStoreListingPeers } from "@/lib/storefront";
 import { systemDb } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { ProductForm } from "@/components/product-form";
@@ -15,6 +15,9 @@ export default async function NewProductPage() {
     `select id, name from product_categories where store_id = $1 order by sort_order, name`,
     [store.id],
   );
+  // Every live listing already in this store, so the guided form can warn before
+  // a merchant publishes a second page that repeats one they have already got.
+  const siblingListings = (await getStoreListingPeers(store.id)).map((listing) => ({ name: listing.name }));
 
   return (
     <div>
@@ -30,6 +33,7 @@ export default async function NewProductPage() {
         categories={categories}
         marketplaceCategories={marketplaceCategories}
         businessCategoryIds={businessCategories.map(item => item.id)}
+        siblingListings={siblingListings}
         product={{
           name: "",
           description: "",

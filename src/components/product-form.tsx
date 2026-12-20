@@ -75,6 +75,12 @@ export function AdvancedProductForm({
   categories: Array<{ id: string; name: string }>;
   marketplaceCategories: StoreCategory[];
   businessCategoryIds: string[];
+  /**
+   * Names of the store's other live listings. The guided form warns before a
+   * merchant publishes a second page that repeats one they already have; the
+   * advanced form takes the same prop and ignores it.
+   */
+  siblingListings?: Array<{ name: string }>;
 }) {
   const { state, action: formAction, submit, saving, redirecting } = useProductSubmission();
 

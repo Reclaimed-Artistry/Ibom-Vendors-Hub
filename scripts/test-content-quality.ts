@@ -24,6 +24,15 @@
  *      picker untouched. If a surface reverts to the unfiltered list, or the
  *      picker starts filtering, the dead ends come back — or a trade can never
  *      gain its first vendor.
+ *   4. Merchants duplicated themselves rather than each other: 33 of 96 live
+ *      listings shared a name with a sibling in the same store, and one store
+ *      had nine pages titled "Pygamas/ Nighties" that differed only by which
+ *      photos were uploaded. The fix is the shadow-duplicate gate, which keeps
+ *      the best-written listing of a same-named group and leaves the rest out of
+ *      the index while they stay browsable and buyable, plus a warning in the
+ *      vendor form so the next one is caught before it is published. If the
+ *      similarity test is loosened, or the election stops being deterministic, a
+ *      store can flood the index with near-identical pages.
  *
  * The floors below are recorded at the values the content actually has. They are
  * not aspirational targets: they exist so that deleting copy cannot pass
@@ -36,12 +45,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  DUPLICATE_PROSE_SIMILARITY,
   INDEXABLE_LISTING_PROSE_CHARS,
   TARGET_STORE_DESCRIPTION_WORDS,
+  isShadowDuplicate,
   listingIsIndexable,
   listingProse,
   listingProseGap,
   listingProseLength,
+  normaliseListingName,
+  proseSimilarity,
+  shadowDuplicateSlugs,
 } from "../src/lib/content-quality";
 import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
@@ -245,13 +259,19 @@ async function main() {
   // Each pattern below matches the live call site, not merely the presence of an
   // import, so stubbing the call out fails the guard.
   const productPage = read("src/app/s/[slug]/products/[productSlug]/page.tsx");
-  assert.match(productPage, /index:\s*live\s*&&\s*listingIsIndexable\(product\)/,
-    "the listing page must index only when the store is live AND the listing carries its own prose");
+  assert.match(productPage, /index:\s*live\s*&&\s*listingIsIndexable\(product\)\s*&&\s*!duplicate/,
+    "the listing page must index only when the store is live, the listing carries its own prose, and it does not duplicate a better sibling");
+  assert.match(productPage, /isShadowDuplicate\(product, await getStoreListingPeers\(store\.id\)\)/,
+    "the robots decision must be made against the whole store, not the one listing in isolation");
+  assert.match(productPage, /const distinguisher = typeof location === "string"/,
+    "a property listing's street must reach the title: it is what tells four flats all named 'Self-contained' apart");
 
   const sitemap = read("src/lib/seo-data.ts");
-  assert.match(sitemap, /select p\.slug, p\.short_description, p\.description/,
-    "the sitemap query must select merchant prose so it can apply the gate");
-  assert.match(sitemap, /\.filter\(\s*\(product\)\s*=>\s*listingIsIndexable\(product\)\s*\)/,
+  assert.match(sitemap, /select p\.slug, p\.name, p\.short_description, p\.description, p\.created_at,/,
+    "the sitemap query must select merchant prose plus the fields the duplicate election orders by");
+  assert.match(sitemap, /const duplicates = shadowDuplicateSlugs\(products\);/,
+    "the sitemap must compute the store's duplicate groups over every live listing at once");
+  assert.match(sitemap, /\.filter\(\s*\(product\) => listingIsIndexable\(product\) && !duplicates\.has\(product\.slug\),?\s*\)/,
     "the sitemap must filter out the same listings the robots decision excludes");
 
   const browse = read("src/app/(site)/browse/page.tsx");
@@ -267,6 +287,107 @@ async function main() {
     "category vendor pages must render the editorial panel for the active category");
   assert.match(stores, /empty=\{stores\.length === 0\}/,
     "the stores panel must be told when a category has no storefronts");
+
+  // --- a listing must not shadow a better sibling in the same store ----------
+  // Two vendors selling the same thing is not duplication: different storefront,
+  // subdomain, address, price, photos and seller entity. One merchant publishing
+  // nine pages titled "Pygamas/ Nighties" that differ only by which photos were
+  // uploaded is. 33 of 96 live listings shared a name with a sibling in their own
+  // store; exactly one name was shared between two different vendors.
+  //
+  // The strings below are the merchants' own, taken from production, and the
+  // scores are measured rather than assumed: real duplicates land at 0.87-1.00
+  // and genuinely different listings at 0.00-0.34, so the threshold sits in a
+  // wide empty gap. Any change to the similarity function has to move one of
+  // these across the line to pass, which is the point.
+  const perfume = "Perfume combo at affordable rate. Comprises of perfume oil, alcoholic base perfume, body spray and body mist, Rollon.";
+  const perfumeTypo = "Perfume combo at affordable rate. Comprises of perfume oil, alcoholic base perfume, body spray and body and mist, Rollon.";
+  const oronRoad = "*NOW AVAILABLE FOR RENT* Standard Self-Contained Apartment Location: Off Oron Road near Kilimanjaro, Uyo Rent: N600K Legal Fee: 10% Agency Fee: 10% Caution: N100K Tarred Street Fenced & Gated Band A Electricity Call or DM for inspection.";
+  const johnLinus = "*TO LET* Clean self contained Tile with water On the tarred street *Location* : mbierebe side by John Linus Rd Renting value:400k Cautious fee 30k Agency fee 40k Only Call for inspection";
+
+  assert.ok(proseSimilarity(perfume, perfumeTypo) >= DUPLICATE_PROSE_SIMILARITY,
+    "two listings whose descriptions differ by one stray word are the same page to a reviewer");
+  assert.equal(proseSimilarity(perfume, perfume), 1, "identical prose scores 1");
+  assert.ok(proseSimilarity(oronRoad, johnLinus) < DUPLICATE_PROSE_SIMILARITY,
+    "four buildings all named 'Self-contained' are four different pages and must all stay indexable");
+  assert.equal(proseSimilarity("Stainless industrial 12.5kg", "Standard 12.5kg"), 0,
+    "an industrial cylinder and a standard cylinder are different products, not duplicates");
+  assert.ok(proseSimilarity("I sales quality pygamas", "I sell quality pygamas") >= DUPLICATE_PROSE_SIMILARITY,
+    "a verb typo is not a distinction");
+  assert.equal(proseSimilarity("", ""), 0,
+    "two blank listings are not duplicates of each other; the character gate already excludes both");
+  assert.equal(proseSimilarity("", perfume), 0, "no prose cannot shadow prose");
+  assert.ok(proseSimilarity("x".repeat(INDEXABLE_LISTING_PROSE_CHARS), "x".repeat(600)) < DUPLICATE_PROSE_SIMILARITY,
+    "a listing carrying five times more prose is not a shadow of its sibling");
+
+  assert.equal(normaliseListingName("Pygamas/ Nighties"), normaliseListingName("pygamas  nighties"),
+    "punctuation and capitalisation must not let a listing escape its group");
+  assert.notEqual(normaliseListingName("Cylinders"), normaliseListingName("Slippers"),
+    "different listing names are never compared");
+
+  // Election is deterministic and keeps the best-written listing, whichever
+  // order the database happened to return the group in.
+  // "longest" carries the most prose but the fewest photos, so it can only win
+  // if prose is compared before photos. That ordering is the invariant here: a
+  // merchant who writes more must not lose the slot to a sibling with more
+  // pictures and one sentence.
+  const pyjamas = [
+    { slug: "short", name: "Pygamas/ Nighties", description: "Quality pygamas is available. Size L, XL, XXL, XXXL, 4XL. Long enough to clear the gate by a wide margin and then some.", image_count: 10, created_at: "2026-01-01" },
+    { slug: "longest", name: "Pygamas/ Nighties", description: "Quality pygamas is available. Size L, XL, XXL, XXXL, 4XL. Long enough to clear the gate by a wide margin and then some. Cotton.", image_count: 1, created_at: "2026-01-02" },
+    { slug: "different", name: "Pygamas/ Nighties", description: "A completely different thing: bespoke satin nightwear sewn to order in Uyo, sizes 8 to 16, with a three week lead time.", image_count: 5, created_at: "2026-01-03" },
+  ];
+  for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]] as const) {
+    assert.deepEqual(shadowDuplicateSlugs(order.map((index) => pyjamas[index])), new Set(["short"]),
+      `the same listing must be suppressed whatever order the group arrived in (${order.join(",")})`);
+  }
+  assert.equal(isShadowDuplicate(pyjamas[1], pyjamas), false,
+    "the best-written listing of a group stays indexable, even when a sibling has more photos");
+  assert.equal(isShadowDuplicate(pyjamas[0], pyjamas), true, "its near-identical sibling does not");
+  assert.equal(isShadowDuplicate(pyjamas[2], pyjamas), false, "a genuinely different listing in the same group is untouched");
+  // The tie-breaks are pinned as well as the winner: equal prose falls back to
+  // photos, then to age, then to slug. Without them a store could flip which
+  // listing represents it between two crawls. Each fixture varies exactly one
+  // variable, so removing a tie-break has to change the winner: here the
+  // photo-rich listing is deliberately the NEWER one, because if it were also the
+  // older one, dropping the photo comparison would fall through to age and pick
+  // the same listing, and the assertion would prove nothing.
+  const sameProseLength = [
+    { slug: "few-photos", name: "Slippers", description: "Handmade slippers in Uyo, all sizes and colours, five working days.", image_count: 2, created_at: "2026-02-01" },
+    { slug: "many-photos", name: "Slippers", description: "Handmade slippers in Uyo, all sizes and colours, five working days?", image_count: 9, created_at: "2026-02-02" },
+  ];
+  assert.deepEqual(shadowDuplicateSlugs(sameProseLength), new Set(["few-photos"]),
+    "with equal prose the better-photographed listing represents the store");
+  const samePhotos = [
+    { slug: "newer", name: "Cylinders", description: "Standard 12.5kg cylinder, delivered filled in Uyo.", image_count: 3, created_at: "2026-03-05" },
+    { slug: "older", name: "Cylinders", description: "Standard 12.5kg cylinder, delivered filled in Uyo!", image_count: 3, created_at: "2026-03-01" },
+  ];
+  assert.deepEqual(shadowDuplicateSlugs(samePhotos), new Set(["newer"]),
+    "with equal prose and equal photos the older listing represents the store");
+
+  assert.deepEqual(shadowDuplicateSlugs([pyjamas[1]]), new Set(), "a listing with no sibling is never a duplicate");
+  assert.deepEqual(shadowDuplicateSlugs([]), new Set(), "no listings, no crash");
+  assert.deepEqual(shadowDuplicateSlugs([
+    { slug: "cyl", name: "Cylinders", description: perfume },
+    { slug: "slip", name: "Slippers", description: perfumeTypo },
+  ]), new Set(), "listings with different names never compete, however similar their prose");
+
+  // The warning at the source: the form must tell a merchant before they publish
+  // a second page that repeats one they already have, not after Google has seen it.
+  const guidedForm = read("src/components/guided-product-form.tsx");
+  assert.match(guidedForm, /normaliseListingName/,
+    "the form must group names the same way the index gate does");
+  assert.match(guidedForm, /nameClashes\.length > 0 \? \(/,
+    "the form must warn when a merchant repeats a listing name they already have");
+  assert.match(guidedForm, /onChange=\{e=>setNameDraft\(e\.target\.value\)\}/,
+    "the name input must feed the warning while staying uncontrolled, so submission is untouched");
+  for (const path of ["src/app/vendor/products/new/page.tsx", "src/app/vendor/products/[id]/page.tsx"]) {
+    assert.match(read(path), /siblingListings=\{siblingListings\}/,
+      `${path} must tell the form about the store's other listings`);
+    assert.match(read(path), /getStoreListingPeers\(store\.id\)/,
+      `${path} must load those listings from the store`);
+  }
+  assert.match(read("src/app/vendor/products/[id]/page.tsx"), /\.filter\(\(listing\) => listing\.slug !== product\.slug\)/,
+    "the edit page must not warn a merchant about the very listing they are editing");
 
   // --- discovery lists must not advertise a category with no vendor ----------
   // 12 of the 31 active categories had not one live storefront behind them, so
@@ -438,6 +559,7 @@ async function main() {
     + `all ${ACTIVE_CATEGORY_SLUGS.length} active categories carry a substantive editorial panel at their recorded floors, `
     + "empty categories explain the trade instead of rendering a bare box, "
     + "buyer discovery lists skip categories with no live vendor while the merchant picker keeps all of them, "
+    + "no listing shadows a better-written sibling in the same store, "
     + "the vendor form measures a live description against the gate, "
     + "the storefront description builder composes only verified facts plus the merchant's own answers, "
     + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial`,
