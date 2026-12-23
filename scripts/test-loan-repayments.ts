@@ -940,6 +940,29 @@ async function main() {
     "one open payment session per loan is enforced by the database, so a double click cannot open two windows on one instalment");
   has(migration47, "create index if not exists loan_repayments_review_idx",
     "the review queue is indexed on what it filters by");
+  /**
+   * Production carries CHECK constraints that no migration in this repository
+   * creates — `amount_due > 0`, `amount_paid >= 0`, and a status check limited
+   * to ('pending','paid','overdue'). 0047 guarded its own status constraint on
+   * the constraint's NAME, found production's same-named one, and skipped the
+   * replacement: the deploy reported success while every 'awaiting_transfer'
+   * insert still violated the narrower list. A database built from these files
+   * has no such constraint, so nothing run against PGlite could have caught it.
+   * 0048 matches on the definition instead.
+   */
+  const migration48 = read("supabase/migrations/0048_loan_repayment_status_constraint.sql");
+  has(migration48, "and pg_get_constraintdef(c.oid) not like '%awaiting_transfer%'",
+    "0048 identifies a stale status check by its DEFINITION, because a guard on the name only proves a constraint exists, not that it permits the states this flow writes");
+  has(migration48, "execute format('alter table loan_repayments drop constraint %I', stale.conname);",
+    "0048 drops the stale check by the name the catalog reports, so a differently-named one is caught too");
+  has(migration48, "and pg_get_constraintdef(c.oid) like '%status%'",
+    "0048 only ever touches status checks, leaving the amount, method and receipt_type constraints alone");
+  has(migration48, "check (status in ('awaiting_transfer', 'pending', 'awaiting_approval', 'paid', 'rejected', 'expired'));",
+    "0048 leaves the six states this flow and the Monify flow write");
+  has(migration48, "update loan_repayments set status = 'pending'\n     where status not in",
+    "0048 normalises unexpected rows before constraining, so an 'overdue' row written under the old list cannot fail the deploy");
+  has(migration48, "a guard on a constraint's NAME only proves a",
+    "the trap is written down where the next person adding a constraint will read it");
   hasNot(migration47, "alter table loan_repayments enable row level security",
     "0047 does not re-enable RLS: production already has it on with two policies, and re-declaring it here would hide that from the next reader");
   hasNot(migration47, "revoke",
@@ -1157,8 +1180,8 @@ async function main() {
     packageJson.indexOf("tsx scripts/test-loan-repayments.ts && next build") > -1,
     "the guard runs before `next build` rather than after it, so a failure stops the artifact",
   );
-  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-transfer-e2e && npm run test:db"',
-    "`npm test` includes the guard and both database walks, ahead of the database checks that need seeded stores");
+  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-constraints-e2e && npm run test:loan-transfer-e2e && npm run test:db"',
+    "`npm test` includes the guard and all three database walks, ahead of the database checks that need seeded stores");
 
   /**
    * The database-level walk of the reminder job is deliberately NOT in `build`
@@ -1171,6 +1194,32 @@ async function main() {
     "the database-level reminder test has its own npm script");
   has(packageJson, '"test:loan-transfer-e2e": "tsx scripts/test-loan-transfer-e2e.ts"',
     "the database-level bank-transfer test has its own npm script");
+  has(packageJson, '"test:loan-constraints-e2e": "tsx scripts/test-loan-constraints-e2e.ts"',
+    "the constraint-divergence test has its own npm script");
+  check(
+    packageJson.indexOf("test:loan-constraints-e2e && npm run test:loan-transfer-e2e") > 0,
+    "the constraint repair is validated before the flow that depends on it",
+  );
+  const constraintsE2e = read("scripts/test-loan-constraints-e2e.ts");
+  has(constraintsE2e, "add constraint loan_repayments_status_check\n       check (status = ANY (ARRAY['pending','paid','overdue']))",
+    "the constraint test reproduces production's stale three-state check before repairing it");
+  has(constraintsE2e, "loan_repayments_amount_due_check",
+    "and reproduces the amount checks production carries that no migration creates");
+  has(constraintsE2e, "A local database built from these files has no such constraint",
+    "the test records why a PGlite-only run could never have caught this");
+  /**
+   * The validator reads a migration file and runs it, so it must strip the file's
+   * own transaction control. Anchoring that strip to the start of the file — the
+   * way migrate.ts does — silently fails on a file that opens with comments: the
+   * opening keyword survives, the closing one is removed, and the migration runs
+   * in a transaction nobody commits. Reads on the same pooled connection still
+   * see the repair, every assertion passes, and the work is rolled back at exit.
+   * That is a test green for the wrong reason, which is worse than a red one.
+   */
+  has(constraintsE2e, '.replace(/^\\s*(?:begin|commit)\\s*;\\s*$/gim, "");',
+    "the validator strips the migration's transaction keywords wherever they sit in the file, not only at the top, so it cannot pass on a rolled-back repair");
+  has(constraintsE2e, "the database is left with the six-state check",
+    "and it restores the constraint at the end, so a failure here cannot surface as an unrelated insert violation in the next test");
   check(
     packageJson.indexOf("test:loan-transfer-e2e && npm run test:db") > 0,
     "the bank-transfer walk runs before test:db, which fails on unseeded local stores and would mask its result",
