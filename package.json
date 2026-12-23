@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:db": "tsx scripts/dev-db.ts",
-    "build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && next build",
+    "build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -14,6 +14,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "test:db": "tsx scripts/test-db.ts",
     "test:loans": "tsx scripts/test-loans-e2e.ts",
+    "test:loan-repayments": "tsx scripts/test-loan-repayments.ts",
+    "test:loan-e2e": "tsx scripts/test-loan-reminders-e2e.ts",
     "test:smoke": "tsx scripts/test-smoke.ts",
     "test:motion": "tsx scripts/test-site-motion.ts",
     "test:vendor-products": "tsx scripts/test-product-save-navigation.tsx && npm run test:multi-categories:http && npm run test:media:http",
@@ -31,8 +33,8 @@
     "test:fulfilment:http": "tsx scripts/test-fulfilment-http.ts",
     "test:adsense": "tsx scripts/test-adsense.ts",
     "test:content": "tsx scripts/test-content-quality.ts",
-    "test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:db",
-    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && next build",
+    "test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:db",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "brand:assets": "tsx scripts/make-brand.ts"
   },

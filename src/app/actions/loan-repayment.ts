@@ -1,9 +1,12 @@
 "use server";
 
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { logActivity } from "@/lib/audit";
 import { initializeMonifyPayment, verifyMonifyPayment } from "@/lib/monify";
+import { runLoanRepaymentReminders } from "@/lib/loan-repayment-monitor";
 import { sendEmail } from "@/lib/email";
 import { url } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
@@ -239,6 +242,22 @@ export async function verifyLoanRepaymentAction(
     ],
   );
 
+  // Settle the instalment ledger immediately rather than waiting for the daily
+  // reminder job, so the borrower's own loan page and the staff dashboards show
+  // the schedule as paid the moment the payment verifies. Individual instalments
+  // covered by a partial payment are settled by the job's allocation pass; a
+  // payoff closes every remaining one.
+  if (isPaidOff) {
+    await systemDb
+      .execute(
+        `update loan_instalments
+            set settled_at = now(), updated_at = now()
+          where loan_application_id = $1 and settled_at is null`,
+        [loan.id],
+      )
+      .catch((error) => console.error("loan instalment settlement failed", error));
+  }
+
   if (loan.email) {
     await sendEmail({
       to: loan.email,
@@ -266,4 +285,69 @@ export async function verifyLoanRepaymentAction(
   revalidatePath("/admin/loans");
   revalidatePath("/agent/loans");
   return { message: "Repayment verified and recorded.", paid: true };
+}
+
+/**
+ * Run the instalment reminder check now instead of waiting for the daily cron.
+ *
+ * Exists so an administrator who has just changed the reminder tiers — or who is
+ * investigating why a borrower did or did not receive mail — can see the result
+ * immediately instead of guessing until 06:00 UTC tomorrow.
+ *
+ * It is not a way to send extra reminders. Each instalment stores how many
+ * advance and overdue tiers have already fired, so a second run on the same day
+ * finds every stored stage already at its target and sends nothing. The
+ * borrower, the assigned officer and the super admins each get one notification
+ * and one email per tier, however often this is pressed.
+ */
+export async function runLoanRemindersNowAction() {
+  const user = await requireAdmin();
+
+  let summary: Awaited<ReturnType<typeof runLoanRepaymentReminders>>;
+  let failure = "";
+  try {
+    summary = await runLoanRepaymentReminders();
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+    summary = {
+      enabled: false,
+      loansScanned: 0,
+      instalmentsTracked: 0,
+      instalmentsMaterialised: 0,
+      instalmentsSettled: 0,
+      advanceReminders: 0,
+      overdueReminders: 0,
+      borrowerEmails: 0,
+      borrowerNotifications: 0,
+      officerNotifications: 0,
+      adminNotifications: 0,
+      errors: [failure.slice(0, 300)],
+    };
+  }
+
+  await logActivity({
+    actorId: user.id,
+    actorRole: user.role,
+    action: "loan.reminders_run",
+    entityType: "loan_instalment",
+    description: failure
+      ? `Loan reminder run failed: ${failure.slice(0, 160)}`
+      : `Loan reminder run: ${summary.loansScanned} loan(s), ${summary.advanceReminders} advance and ${summary.overdueReminders} overdue reminder(s) sent`,
+    meta: summary,
+  });
+
+  for (const path of ["/admin/loans", "/agent/loans", "/account/loans", "/account/repay-loan"]) {
+    revalidatePath(path);
+  }
+
+  const params = new URLSearchParams({
+    reminders: failure ? "failed" : "ran",
+    loans: String(summary.loansScanned),
+    advance: String(summary.advanceReminders),
+    overdue: String(summary.overdueReminders),
+    materialised: String(summary.instalmentsMaterialised),
+    settled: String(summary.instalmentsSettled),
+    disabled: summary.enabled ? "0" : "1",
+  });
+  redirect(`/admin/loans?${params.toString()}`);
 }

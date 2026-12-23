@@ -3,10 +3,22 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { getLoanAgentByEmail } from "@/lib/loan-agents";
+import { getSettings } from "@/lib/settings";
 import { redirect } from "next/navigation";
-import { formatMoney, timeAgo } from "@/lib/utils";
-import { Badge, Alert, PageHeader, StatCard } from "@/components/ui";
-import { AlertCircle, Clock, CreditCard, RefreshCw, Users, Wallet } from "lucide-react";
+import { formatDate, formatMoney, timeAgo } from "@/lib/utils";
+import { loadLoanCountdowns } from "@/lib/loan-repayment-monitor";
+import { Badge, Alert, Card, PageHeader, StatCard } from "@/components/ui";
+import { LoanRepaymentSchedule } from "@/components/loan-repayment-schedule";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
+import {
+  AlertCircle,
+  CalendarClock,
+  Clock,
+  CreditCard,
+  RefreshCw,
+  Users,
+  Wallet,
+} from "lucide-react";
 
 export const metadata: Metadata = { title: "My Loans · Loan Officer" };
 
@@ -57,7 +69,7 @@ export default async function AgentLoansPage() {
   }
   const agentEmail = user.email;
 
-  const [stats, myLoans, overdueLoans] = await Promise.all([
+  const [stats, myLoans, overdueLoans, countdowns, settings] = await Promise.all([
     systemDb.maybeOne<LoanStats>(
       `select
          count(*)::int as total_applications,
@@ -110,12 +122,26 @@ export default async function AgentLoansPage() {
           order by l.next_payment_due asc`,
       [agentEmail],
     ),
+    // Scoped to this officer's own portfolio, matching every other query on this
+    // page: an officer must never see another officer's borrowers or their
+    // repayment positions.
+    loadLoanCountdowns(agentEmail),
+    getSettings(),
   ]);
 
   const overdueAmount = overdueLoans.reduce(
     (sum, l) => sum + Number(l.total_repayable) - Number(l.amount_paid),
     0,
   );
+
+  // One clock reading for the whole page so every countdown agrees, and the
+  // server HTML matches the client's first paint.
+  const nowMs = Date.now();
+  const soonest = countdowns.find((entry) => entry.next !== null) ?? null;
+  const portfolioNext = soonest?.next ?? null;
+  const trackedInstalments = countdowns.reduce((sum, entry) => sum + entry.instalments.length, 0);
+  const overdueInstalments = countdowns.reduce((sum, entry) => sum + entry.overdueCount, 0);
+  const outstandingOnPlan = countdowns.reduce((sum, entry) => sum + entry.outstandingTotal, 0);
 
   return (
     <div className="space-y-4 ivh-animate-in">
@@ -193,6 +219,96 @@ export default async function AgentLoansPage() {
         />
       </div>
 
+      {/* Repayment countdown — the next instalment due across this officer's book */}
+      <div className="ivh-animate-in ivh-stagger-3">
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink-100 bg-gradient-to-br from-brand-50/60 via-white to-white px-5 py-4">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                <CalendarClock className="size-3.5 text-brand-600" aria-hidden="true" />
+                Next repayment due on your loans
+              </p>
+              {portfolioNext && soonest ? (
+                <>
+                  <p className="mt-1 text-lg font-bold text-ink-900">
+                    <Link
+                      href={`/agent/loan-assessments/${soonest.loan.id}`}
+                      className="hover:text-brand-700 hover:underline"
+                    >
+                      {soonest.loan.borrower_name}
+                    </Link>{" "}
+                    ·{" "}
+                    {formatMoney(portfolioNext.outstanding > 0 ? portfolioNext.outstanding : portfolioNext.amount)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    Instalment {portfolioNext.number} of {soonest.instalments.length} —{" "}
+                    {portfolioNext.description || "scheduled payment"} · due{" "}
+                    {formatDate(portfolioNext.dueDate)}
+                    {soonest.loan.borrower_phone ? ` · ${soonest.loan.borrower_phone}` : ""}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-lg font-bold text-ink-900">No open repayment plan</p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    Countdowns appear once one of your loans is disbursed and its instalments are
+                    scheduled from the approved repayment plan.
+                  </p>
+                </>
+              )}
+            </div>
+            {portfolioNext ? (
+              <LoanRepaymentCountdown
+                dueDate={portfolioNext.dueDate}
+                nowMs={nowMs}
+                variant="panel"
+              />
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 border-b border-ink-100 px-5 py-3 sm:grid-cols-3">
+            <div>
+              <p className="stat-label">Instalments tracked</p>
+              <p className="mt-1 text-sm font-semibold text-ink-900">{trackedInstalments}</p>
+            </div>
+            <div>
+              <p className="stat-label">Instalments overdue</p>
+              <p className={`mt-1 text-sm font-semibold ${overdueInstalments > 0 ? "text-red-700" : "text-ink-900"}`}>
+                {overdueInstalments}
+              </p>
+            </div>
+            <div>
+              <p className="stat-label">Outstanding on plan</p>
+              <p className="mt-1 text-sm font-semibold text-ink-900">
+                {formatMoney(outstandingOnPlan)}
+              </p>
+            </div>
+          </div>
+
+          <p className="px-5 py-3 text-xs text-ink-500">
+            {settings.loan_reminders_enabled ? (
+              <>
+                The borrower, you and the super admins are emailed and notified{" "}
+                <strong className="font-semibold text-ink-700">
+                  {settings.loan_advance_reminder_days.join(", ")}
+                </strong>{" "}
+                day(s) before each due date, escalating{" "}
+                <strong className="font-semibold text-ink-700">
+                  {settings.loan_overdue_reminder_days.join(", ")}
+                </strong>{" "}
+                day(s) after. One message per tier, never repeated.
+              </>
+            ) : (
+              <>
+                Automated reminders are <strong className="font-semibold text-red-700">off</strong> in
+                Platform settings. Schedules and countdowns stay live; follow up by phone using the
+                borrower details above.
+              </>
+            )}
+          </p>
+        </Card>
+      </div>
+
       {/* Overdue loans alert */}
       {overdueLoans.length > 0 && (
         <div className="ivh-animate-in ivh-stagger-4">
@@ -206,6 +322,39 @@ export default async function AgentLoansPage() {
           </Alert>
         </div>
       )}
+
+      {/* Per-loan instalment schedules, each row with its own countdown */}
+      <div className="space-y-4 ivh-animate-in ivh-stagger-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-400">
+            Repayment schedules &amp; countdowns
+          </h2>
+          <p className="text-xs text-ink-500">
+            Ordered by the soonest instalment due. Paid position is worked out from what the
+            borrower has actually paid, oldest instalment first.
+          </p>
+        </div>
+        {countdowns.length === 0 ? (
+          <Card className="card-pad">
+            <p className="text-sm text-ink-500">
+              None of your loans has an open repayment plan right now.
+            </p>
+          </Card>
+        ) : (
+          countdowns.map((entry) => (
+            <LoanRepaymentSchedule
+              key={entry.loan.id}
+              borrowerName={entry.loan.borrower_name}
+              reference={entry.loan.id.slice(0, 8)}
+              instalments={entry.instalments}
+              next={entry.next}
+              nowMs={nowMs}
+              totalRepayable={Number(entry.loan.total_repayable)}
+              amountPaid={Number(entry.loan.amount_paid)}
+            />
+          ))
+        )}
+      </div>
 
       {/* My loans table */}
       <div className="ivh-animate-in ivh-stagger-5">
@@ -333,16 +482,27 @@ export default async function AgentLoansPage() {
                           </Badge>
                         </td>
                         <td className="px-5 py-3">
-                          {loan.next_payment_due ? (
-                            <p className={`text-xs font-medium ${isOverdue ? "text-red-600" : "text-ink-900"}`}>
-                              {new Date(loan.next_payment_due).toLocaleDateString(
-                                undefined,
-                                { month: "short", day: "numeric" },
-                              )}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-ink-400">—</p>
-                          )}
+                          {/* The instalment ledger's next unpaid row is the plan's
+                              own due date; `next_payment_due` is the fallback for
+                              a loan whose schedule has not been materialised. */}
+                          {(() => {
+                            const planNext = countdowns.find((entry) => entry.loan.id === loan.id)?.next;
+                            const dueDate = planNext?.dueDate ?? loan.next_payment_due;
+                            if (!dueDate) return <p className="text-xs text-ink-400">—</p>;
+                            return (
+                              <div className="space-y-1">
+                                <p className={`text-xs font-medium ${isOverdue ? "text-red-600" : "text-ink-900"}`}>
+                                  {new Date(dueDate).toLocaleDateString(undefined, {
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </p>
+                                {!loan.loan_paid_off ? (
+                                  <LoanRepaymentCountdown dueDate={dueDate} nowMs={nowMs} />
+                                ) : null}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="px-5 py-3">
                           <p className="text-xs text-ink-500">

@@ -7,7 +7,11 @@ import { systemDb } from "@/lib/db";
 import { isMonifyConfigured } from "@/lib/monify";
 import { verifyLoanRepaymentAction } from "@/app/actions/loan-repayment";
 import { Alert, PageHeader } from "@/components/ui";
-import { formatMoney } from "@/lib/utils";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
+import { LoanRepaymentSchedule } from "@/components/loan-repayment-schedule";
+import { planInstalmentView } from "@/lib/loan-repayment-monitor";
+import { formatDate, formatMoney } from "@/lib/utils";
+import { isoDate } from "@/lib/loan-schedule";
 import { RepayLoanForm } from "./repay-form";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +30,16 @@ interface ActiveLoan {
   repayment_frequency: string;
   duration_months: number;
   payment_count: number;
+  /**
+   * The plan and its anchor dates, so this page can show the amount the
+   * borrower actually owes next rather than the flat monthly figure — which is
+   * wrong for a balloon instalment. `parseRepaymentSchedule` degrades to a
+   * derived plan when any of these is missing or malformed.
+   */
+  repayment_schedule: unknown;
+  repayment_start_date: string | null;
+  disbursed_at: string | null;
+  money_sent_at: string | null;
 }
 
 export default async function RepayLoanPage({
@@ -51,7 +65,8 @@ export default async function RepayLoanPage({
             coalesce(l.amount_paid, 0) as amount_paid,
             coalesce(l.approved_monthly_payment, l.monthly_repayment_amount) as monthly_repayment_amount,
             l.next_payment_due, l.repayment_frequency, l.duration_months,
-            coalesce(l.payment_count, 0) as payment_count
+            coalesce(l.payment_count, 0) as payment_count,
+            l.repayment_schedule, l.repayment_start_date, l.disbursed_at, l.money_sent_at
        from loan_applications l
       where l.user_id = $1
         and l.money_sent = true
@@ -101,6 +116,34 @@ export default async function RepayLoanPage({
   const isPaidOff = totalRepayable > 0 && amountPaid >= totalRepayable;
   const monifyConfigured = isMonifyConfigured();
   const progressPct = totalRepayable > 0 ? Math.min((amountPaid / totalRepayable) * 100, 100) : 0;
+
+  /**
+   * The reminder email sends the borrower here, so this page has to agree with
+   * that email: same instalment, same amount, same due date, same countdown.
+   * Derived from the plan with the borrower's own paid figure applied oldest-due
+   * first, which is the same arithmetic the job and the staff dashboards use.
+   */
+  const today = isoDate(new Date());
+  const nowMs = Date.now();
+  const instalments = planInstalmentView(
+    {
+      repayment_schedule: loan.repayment_schedule,
+      repayment_start_date: loan.repayment_start_date,
+      disbursed_at: loan.disbursed_at,
+      money_sent_at: loan.money_sent_at,
+      repayment_frequency: loan.repayment_frequency,
+      duration_months: loan.duration_months,
+      monthly_repayment_amount: loan.monthly_repayment_amount,
+      total_repayable: totalRepayable,
+      amount_paid: loan.amount_paid,
+    },
+    today,
+  );
+  /** Same selection the borrower's loan list uses, so both pages agree. */
+  const next =
+    instalments
+      .filter((item) => item.status !== "paid")
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.number - b.number)[0] ?? null;
 
   return (
     <div className="space-y-6">
@@ -163,24 +206,48 @@ export default async function RepayLoanPage({
           </div>
         </div>
 
-        {loan.next_payment_due && !isPaidOff && (
+        {!isPaidOff && (next || loan.next_payment_due) ? (
           <div className="rounded-xl border border-ink-100 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-medium text-ink-900">Next payment due</p>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-ink-900">
+                {next
+                  ? `Next payment due · instalment ${next.number} of ${instalments.length}`
+                  : "Next payment due"}
+              </p>
               <span className="text-xs font-medium text-brand-700">{loan.repayment_frequency}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-4 font-mono text-lg font-bold text-ink-900">
-              <span>{formatMoney(Number(loan.monthly_repayment_amount ?? 0))}</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-lg font-bold text-ink-900">
+              {/**
+               * The plan's own figure, not the flat monthly amount. On an
+               * interest-then-balloon plan those differ by an order of magnitude,
+               * and a borrower about to pay must not be quoted the wrong one.
+               */}
               <span>
-                {new Date(loan.next_payment_due).toLocaleDateString(undefined, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}
+                {formatMoney(
+                  next ? (next.outstanding > 0 ? next.outstanding : next.amount) : Number(loan.monthly_repayment_amount ?? 0),
+                )}
               </span>
+              <span>{formatDate(next ? next.dueDate : String(loan.next_payment_due))}</span>
+              <LoanRepaymentCountdown
+                dueDate={next ? next.dueDate : String(loan.next_payment_due)}
+                nowMs={nowMs}
+              />
             </div>
+            {next?.description ? <p className="mt-2 text-xs text-ink-500">{next.description}</p> : null}
           </div>
-        )}
+        ) : null}
+
+        {!isPaidOff && instalments.length > 0 ? (
+          <LoanRepaymentSchedule
+            borrowerName={loan.full_name}
+            instalments={instalments}
+            nowMs={nowMs}
+            next={next}
+            reference={loan.id.slice(0, 8)}
+            totalRepayable={totalRepayable}
+            amountPaid={amountPaid}
+          />
+        ) : null}
 
         {isPaidOff && (
           <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800">

@@ -2,6 +2,7 @@ import { cleanupExpiredProductMedia } from "@/lib/vendor-media-storage";
 import { recoverAdminNotificationEmails } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { runSubscriptionMaintenance } from "@/lib/subscriptions";
+import { runLoanRepaymentReminders } from "@/lib/loan-repayment-monitor";
 import { retryFailedEmails } from "@/lib/email";
 import { databaseHealthy } from "@/lib/db";
 
@@ -9,9 +10,16 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Scheduled subscription maintenance: expiry enforcement, reminders, retry of
- * failed emails. Protect with CRON_SECRET (Authorization: Bearer <secret>) —
- * Vercel Cron sends this header automatically when configured.
+ * Scheduled platform maintenance: subscription expiry enforcement and
+ * reminders, loan instalment reminders, retry of failed emails. Protect with
+ * CRON_SECRET (Authorization: Bearer <secret>) — Vercel Cron sends this header
+ * automatically when configured.
+ *
+ * Loan reminders run here rather than under a second cron path because Vercel
+ * limits how many cron jobs a project may declare, and this endpoint is already
+ * the authenticated daily maintenance run with email retry behind it — so a
+ * reminder that fails to send is picked up by `retryFailedEmails` in the same
+ * invocation.
  */
 async function handle(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -24,12 +32,21 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
   }
   const summary = await runSubscriptionMaintenance();
+  // Runs before the email retry below so a reminder that fails to send is picked
+  // up in the same invocation instead of waiting for tomorrow's run. A failure
+  // here is caught rather than allowed to abort subscription maintenance: the
+  // two are unrelated and a loan-side problem must not stop stores being
+  // suspended for expiry.
+  const loanReminders = await runLoanRepaymentReminders().catch((error) => ({
+    enabled: false,
+    error: error instanceof Error ? error.message : String(error),
+  }));
   // Provider outages and undeliverable senders leave messages failed; retry them
   // here so a fix at the provider's end delivers the backlog without manual work.
   const adminEmailRecovery = await recoverAdminNotificationEmails();
   const emailRetry = await retryFailedEmails(30);
   const mediaCleanup = await cleanupExpiredProductMedia().catch(() => ({ retry: true }));
-  return NextResponse.json({ ok: true, ...summary, emailRetry, adminEmailRecovery, mediaCleanup, ranAt: new Date().toISOString() });
+  return NextResponse.json({ ok: true, ...summary, loanReminders, emailRetry, adminEmailRecovery, mediaCleanup, ranAt: new Date().toISOString() });
 }
 
 export async function GET(request: Request) {

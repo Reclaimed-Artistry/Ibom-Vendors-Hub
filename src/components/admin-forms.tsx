@@ -332,6 +332,11 @@ export interface PlatformSettingsValues {
   sandboxPayments: boolean;
   maintenanceMode: boolean;
   emailFrom: string;
+  /** Comma-separated days before an instalment due date, e.g. "7, 3, 1". */
+  loanAdvanceReminderDays: string;
+  /** Comma-separated days after an instalment due date, e.g. "1, 7, 14, 30". */
+  loanOverdueReminderDays: string;
+  loanRemindersEnabled: boolean;
 }
 
 export function PlatformSettingsForm({ values }: { values: PlatformSettingsValues }) {
@@ -373,6 +378,58 @@ export function PlatformSettingsForm({ values }: { values: PlatformSettingsValue
         <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="paymentsEnabled" defaultChecked={values.paymentsEnabled} className="size-4 rounded border-ink-300" /> Payments enabled</label>
         <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="sandboxPayments" defaultChecked={values.sandboxPayments} className="size-4 rounded border-ink-300" /> Sandbox payments (no real charge)</label>
         <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="maintenanceMode" defaultChecked={values.maintenanceMode} className="size-4 rounded border-ink-300" /> Maintenance banner</label>
+      </div>
+      <div className="space-y-3 rounded-xl border border-ink-100 p-3">
+        <div>
+          <p className="text-sm font-semibold text-ink-900">Loan repayment reminders</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Sent by the daily cron against each instalment in a loan&apos;s repayment plan, to the
+            borrower, the assigned loan officer and super admins. Each instalment records how many
+            tiers have already fired, so a tier is never sent twice and a missed cron run sends one
+            catch-up rather than everything it skipped.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label="Remind before due (days)"
+            htmlFor="loanAdvanceReminderDays"
+            hint="Comma separated, e.g. 7, 3, 1. One reminder per tier."
+          >
+            <input
+              id="loanAdvanceReminderDays"
+              name="loanAdvanceReminderDays"
+              className="input"
+              defaultValue={values.loanAdvanceReminderDays}
+              placeholder="7, 3, 1"
+            />
+          </Field>
+          <Field
+            label="Escalate after due (days)"
+            htmlFor="loanOverdueReminderDays"
+            hint="Comma separated, e.g. 1, 7, 14, 30. The list length caps overdue emails."
+          >
+            <input
+              id="loanOverdueReminderDays"
+              name="loanOverdueReminderDays"
+              className="input"
+              defaultValue={values.loanOverdueReminderDays}
+              placeholder="1, 7, 14, 30"
+            />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-ink-700">
+          <input
+            type="checkbox"
+            name="loanRemindersEnabled"
+            defaultChecked={values.loanRemindersEnabled}
+            className="size-4 rounded border-ink-300"
+          />
+          Send loan repayment reminders
+        </label>
+        <p className="text-xs text-ink-400">
+          Switching this off stops reminder mail but keeps the instalment ledger, the dashboard
+          countdowns and the paid-position tracking running.
+        </p>
       </div>
       <SubmitButton className="btn-primary" pendingLabel="Saving…">Save platform settings</SubmitButton>
     </form>

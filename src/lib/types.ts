@@ -51,6 +51,12 @@ export interface PlatformSettings {
   google_signin_enabled: boolean;
   email_from: string | null;
   expiry_reminder_days: number[];
+  /** Days before a loan instalment falls due at which the borrower is emailed, e.g. [7, 3, 1]. */
+  loan_advance_reminder_days: number[];
+  /** Days after a loan instalment falls due at which reminders escalate, e.g. [1, 7, 14, 30]. */
+  loan_overdue_reminder_days: number[];
+  /** Master switch for automated loan repayment reminders. */
+  loan_reminders_enabled: boolean;
   terms_markdown: string | null;
   privacy_markdown: string | null;
   social: Record<string, string>;

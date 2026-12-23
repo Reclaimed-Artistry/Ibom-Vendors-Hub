@@ -33,6 +33,9 @@ export default async function AdminSettingsPage() {
                 sandboxPayments: settings.sandbox_payments,
                 maintenanceMode: settings.maintenance_mode,
                 emailFrom: settings.email_from ?? "",
+                loanAdvanceReminderDays: settings.loan_advance_reminder_days.join(", "),
+                loanOverdueReminderDays: settings.loan_overdue_reminder_days.join(", "),
+                loanRemindersEnabled: settings.loan_reminders_enabled,
               }}
             />
           </div>
@@ -42,7 +45,18 @@ export default async function AdminSettingsPage() {
         <div className="space-y-4">
           <Card className="card-pad space-y-2">
             <p className="text-sm font-semibold text-ink-900">Scheduled jobs</p>
-            <p className="text-sm text-ink-500">A daily Vercel cron calls <span className="font-mono text-xs">/api/cron/subscriptions</span> to send expiry reminders, mark lapsed stores offline and retain all data.</p>
+            <p className="text-sm text-ink-500">A daily Vercel cron calls <span className="font-mono text-xs">/api/cron/subscriptions</span> at 06:00 UTC to send subscription expiry reminders, mark lapsed stores offline, send loan instalment reminders, retry failed mail and retain all data.</p>
+            <p className="text-sm text-ink-500">
+              Loan instalment reminders run in the same invocation, so a reminder that fails to send
+              is retried immediately afterwards rather than waiting a day. Each run is recorded in{" "}
+              <span className="font-mono text-xs">scheduled_job_runs</span> as{" "}
+              <span className="font-mono text-xs">loan-repayment-reminders</span>.
+            </p>
+            <p className="text-xs text-ink-500">
+              Administrators can also run the loan reminder check on demand from{" "}
+              <span className="font-mono text-xs">/admin/loans</span>. Running it twice in one day
+              sends nothing extra.
+            </p>
             <p className="text-xs text-ink-400">Requires the <span className="font-mono">CRON_SECRET</span> environment variable.</p>
           </Card>
         </div>
