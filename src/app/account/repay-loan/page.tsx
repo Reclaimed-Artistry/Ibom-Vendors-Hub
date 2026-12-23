@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, CreditCard } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { isMonifyConfigured } from "@/lib/monify";
@@ -10,8 +10,19 @@ import { Alert, PageHeader } from "@/components/ui";
 import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
 import { LoanRepaymentSchedule } from "@/components/loan-repayment-schedule";
 import { planInstalmentView } from "@/lib/loan-repayment-monitor";
-import { formatDate, formatMoney } from "@/lib/utils";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/utils";
 import { isoDate } from "@/lib/loan-schedule";
+import {
+  LOAN_TRANSFER_WINDOW_MINUTES,
+  loadBorrowerTransferSession,
+  loanRepaymentAccount,
+} from "@/lib/loan-transfer";
+import {
+  LoanReceiptUploadForm,
+  LoanTransferCountdown,
+  StartLoanTransferForm,
+} from "@/components/loan-transfer-forms";
+import { CopyAccount, TransferStatusRefresh } from "@/components/manual-transfer-forms";
 import { RepayLoanForm } from "./repay-form";
 
 export const dynamic = "force-dynamic";
@@ -139,6 +150,16 @@ export default async function RepayLoanPage({
     },
     today,
   );
+  /**
+   * The borrower's current payment session, if they have one open. Loaded here
+   * rather than created on render so that revisiting the page inside the window
+   * shows the same countdown instead of quietly restarting it.
+   */
+  const [session, account] = await Promise.all([
+    loadBorrowerTransferSession(user.id, loan.id),
+    loanRepaymentAccount(),
+  ]);
+
   /** Same selection the borrower's loan list uses, so both pages agree. */
   const next =
     instalments
@@ -147,6 +168,13 @@ export default async function RepayLoanPage({
 
   return (
     <div className="space-y-6">
+      {/**
+       * Auto-refresh only while a receipt is waiting on a human. That is the one
+       * moment this page changes without the borrower doing anything, and
+       * refreshing unconditionally would also re-render the Monify amount input
+       * every five seconds underneath someone typing into it.
+       */}
+      {session?.status === "awaiting_approval" ? <TransferStatusRefresh /> : null}
       <PageHeader
         title="Repay My Loan"
         description="Make repayments towards your active loan via Monify."
@@ -262,14 +290,139 @@ export default async function RepayLoanPage({
         )}
       </div>
 
+      {!isPaidOff ? (
+        <section className="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-900">
+              <Landmark className="size-5 text-brand-700" aria-hidden="true" />
+              Pay by bank transfer
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              Transfer the exact amount above, upload your receipt, and your loan officer confirms
+              the payment.
+            </p>
+          </div>
+
+          {session?.status === "awaiting_approval" ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <Clock className="size-4 shrink-0" aria-hidden="true" />
+                  Receipt submitted — awaiting confirmation
+                </p>
+                <p className="mt-1 text-sm">
+                  Your loan officer and our administrators have been notified by panel and email.
+                  Your repayment is marked successful as soon as they confirm the credit arrived.
+                  This page updates itself. <strong>Do not pay a second time.</strong>
+                </p>
+                {session.submittedAt ? (
+                  <p className="mt-2 text-xs">Submitted {formatDateTime(session.submittedAt)}</p>
+                ) : null}
+              </div>
+              {session.hasReceipt ? (
+                <a
+                  href={`/api/loan-repayment-receipts/${session.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold text-brand-800 underline"
+                >
+                  View the receipt you submitted
+                </a>
+              ) : null}
+            </div>
+          ) : session && session.status === "awaiting_transfer" && !session.windowClosed ? (
+            <div className="space-y-5">
+              <LoanTransferCountdown expiresAt={session.expiresAt} nowMs={nowMs} />
+
+              <div className="rounded-2xl border border-ink-200 bg-ink-50 p-5">
+                <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink-500">
+                  <Landmark className="size-4" aria-hidden="true" /> Platform repayment account
+                </p>
+                <dl className="space-y-3 text-sm">
+                  <div>
+                    <dt className="text-xs text-ink-400">Bank</dt>
+                    <dd className="font-semibold text-ink-900">{session.bankName}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-400">Account name</dt>
+                    <dd className="font-semibold text-ink-900">{session.accountName}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-400">Account number</dt>
+                    <dd className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-2xl font-bold tracking-widest text-ink-900">
+                        {session.accountNumber}
+                      </span>
+                      <CopyAccount account={session.accountNumber} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-400">Amount to transfer</dt>
+                    <dd className="font-mono text-xl font-bold text-brand-800">
+                      {formatMoney(session.amount)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-400">Transfer narration</dt>
+                    <dd className="font-mono font-semibold text-ink-900">{session.reference}</dd>
+                  </div>
+                </dl>
+                <p className="mt-4 text-xs text-ink-500">
+                  Transfer this exact amount. Confirm the account name in your bank app before you
+                  send, and never share your bank password, PIN or OTP with anyone.
+                </p>
+              </div>
+
+              <LoanReceiptUploadForm
+                repaymentId={session.id}
+                amountLabel={formatMoney(session.amount)}
+              />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {session?.status === "rejected" ? (
+                <Alert tone="danger">
+                  <strong>Your receipt was not confirmed.</strong>
+                  {session.reviewNote ? ` ${session.reviewNote}` : ""} Do not transfer again until
+                  you have spoken to us — if the money already left your account, start a new
+                  session and upload the same receipt so it can be matched.
+                </Alert>
+              ) : null}
+              {session && (session.status === "expired" || session.windowClosed) ? (
+                <Alert tone="warning">
+                  Your previous payment window closed before the receipt was submitted. Start a new
+                  one below — it shows the same instalment and the same amount.
+                </Alert>
+              ) : null}
+
+              <ol className="space-y-2 text-sm text-ink-600">
+                <li>
+                  <strong className="text-ink-900">1. Start the window.</strong> You get{" "}
+                  {LOAN_TRANSFER_WINDOW_MINUTES} minutes to transfer and upload.
+                </li>
+                <li>
+                  <strong className="text-ink-900">2. Transfer the exact amount</strong> to the
+                  platform account shown once the window opens — {account.bankName},{" "}
+                  {account.accountName}.
+                </li>
+                <li>
+                  <strong className="text-ink-900">3. Keep your receipt and upload it.</strong> You
+                  cannot submit without it, and the repayment is not recorded until you do.
+                </li>
+              </ol>
+
+              <StartLoanTransferForm applicationId={loan.id} />
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {!isPaidOff && monifyConfigured ? (
-        <RepayLoanForm loan={loan} />
-      ) : !isPaidOff ? (
-        <div className="rounded-2xl border border-ink-200 bg-amber-50 p-6">
-          <h3 className="text-sm font-semibold text-amber-800">Online repayment unavailable</h3>
-          <p className="mt-1 text-sm text-amber-700">
-            Monify online checkout is not configured on this deployment yet. Please pay through your assigned loan officer or contact support.
+        <div className="space-y-3">
+          <p className="text-center text-sm font-semibold text-ink-500">
+            Or pay online with Monify — confirmed automatically, no receipt needed
           </p>
+          <RepayLoanForm loan={loan} />
         </div>
       ) : null}
     </div>

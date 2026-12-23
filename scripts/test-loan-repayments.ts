@@ -615,12 +615,30 @@ async function main() {
     "borrower mail carries a dedupe key, so a lost stage write still cannot double-email");
   has(monitor, "const stageKey = `${kind}:${view.id ?? `${loan.id}-${view.number}`}:stage${stage}`;",
     "the dedupe key names the tier, so each tier sends once and only once");
-  has(monitor, 'if (!["admin", "super_admin"].includes(officer.role)) {',
+  /**
+   * Telling loan staff now lives in ONE module, `src/lib/loan-staff-alerts.ts`,
+   * shared by the instalment reminder and by a borrower's uploaded bank-transfer
+   * receipt. Two copies of these recipient rules would not stay identical, and
+   * the rules are subtle enough that drifting apart would silently change who
+   * hears about money: an officer with no `users` row still has to be mailed, an
+   * officer who holds an admin role must NOT be mailed again because notify()
+   * already mirrors to them, nobody is told twice, and the fan-out targets
+   * super_admin rather than every admin.
+   */
+  const staffAlerts = read("src/lib/loan-staff-alerts.ts");
+  const transfer = read("src/lib/loan-transfer.ts");
+  has(monitor, "const staff = await alertLoanStaff({",
+    "the reminder job reaches staff through the shared alert module rather than its own copy of the rules");
+  has(transfer, "await alertLoanStaff({",
+    "an uploaded repayment receipt reaches staff through the same module, so both events notify the same people the same way");
+  has(staffAlerts, 'if (!["admin", "super_admin"].includes(officer.role)) {',
     "an officer who is also an admin is not emailed twice: notify() already mirrors to mail for those roles");
-  has(monitor, "where role = 'super_admin' and status = 'active'",
-    "the staff fan-out targets super admins specifically");
-  has(monitor, "if (notifiedUserIds.has(admin.id)) continue;",
+  has(staffAlerts, "where role = 'super_admin' and status = 'active'",
+    "the staff fan-out targets super admins specifically, not every admin");
+  has(staffAlerts, "if (notifiedUserIds.has(admin.id)) continue;",
     "an officer who is also a super admin receives one notification, not two");
+  has(staffAlerts, "} else if (!officer) {",
+    "an officer listed in LOAN_AGENTS with no user row is still emailed, since they have no panel to notify");
 
   /**
    * Staff holding an admin or super_admin role reach their inbox through
@@ -631,23 +649,25 @@ async function main() {
    * recoverAdminNotificationEmails() would re-send a generic copy for any admin
    * notification left without one.
    */
-  // Anchored to each notify() call, not to the bare line: it appears twice, so a
-  // loose assertion stays green after one of the two loses its figures.
-  has(monitor, 'body: context.staffMessage,\n      // notify() turns this path into an absolute link for the email copy.',
-    "the mirrored super-admin copy carries the borrower, instalment, amount, due date and outstanding figure");
-  has(monitor, 'body: context.staffMessage,\n        actionUrl: "/agent/loans",',
-    "the mirrored officer copy carries the same figures");
-  has(monitor, "The mirrored body is `context.staffMessage`, which already names the",
+  has(staffAlerts, "The mirrored body is `input.body`, which callers build to name the",
     "the reason admin staff get the generic mirror is recorded where the next reader will find it");
+  has(staffAlerts, "must put the real amounts and dates in here, because for admin-role staff",
+    "callers are told the body has to carry the real figures, because for admin staff it is the whole email");
+  has(monitor, "body: context.staffMessage,\n    heading: context.heading,",
+    "the reminder passes its figure-bearing staff message in as the shared body");
   has(monitor, '`${loan.borrower_name} is ${overdueBy} day${overdueBy === 1 ? "" : "s"} overdue',
     "the staff message states how many days overdue and what is outstanding");
+  has(transfer, "Confirm the credit in ${session.bankName} account ${session.accountNumber}",
+    "the receipt alert names the account to check, so an admin-role reviewer still gets the figure in the mirrored mail");
   // The rich template is not dead code: it is what an officer without an admin
   // role receives, and the only channel for an officer listed in LOAN_AGENTS
   // with no user row at all.
-  has(monitor, 'dedupeKey: `loan-reminder:${stageKey}:officer-email:${officer.id}`',
+  has(staffAlerts, 'dedupeKey: `${input.dedupeKey}:officer-email:${officer.id}`',
     "a non-admin officer is emailed the full staff template");
-  has(monitor, 'dedupeKey: `loan-reminder:${stageKey}:officer-email:unregistered`',
-    "an officer with no user row is still emailed, since they have no panel to notify");
+  has(staffAlerts, 'dedupeKey: `${input.dedupeKey}:officer-email:unregistered`',
+    "an unregistered officer's mail carries its own dedupe key, so a repeated run cannot double-email them");
+  has(staffAlerts, "dedupeKey: `${input.dedupeKey}:admin:${admin.id}`",
+    "each super admin's notification is deduped individually, so a repeated submit notifies nobody twice");
   hasNot(monitor, "void adminLink", "no dead stand-in for a variable that was never used");
   has(monitor, "if (!enabled) continue;",
     "the master switch stops sending while the ledger is still maintained");
@@ -700,9 +720,34 @@ async function main() {
   has(disbursement, "// `next_payment_due` above is deliberately left on its existing cadence",
     "the decision not to move a due date the borrower has already been given is recorded where the next reader will find it");
 
+  /**
+   * Crediting a repayment — moving the loan's paid total, settling instalments
+   * and deciding the next due date — now lives in ONE module,
+   * `src/lib/loan-repayment-credit.ts`, called by both the Monify verification
+   * and a confirmed bank transfer. Two copies would let the two channels disagree
+   * about the same loan's balance, which is the one thing a repayment ledger must
+   * never do.
+   */
+  const credit = read("src/lib/loan-repayment-credit.ts");
   const repaymentAction = read("src/app/actions/loan-repayment.ts");
-  has(repaymentAction, "if (isPaidOff) {\n    await systemDb\n      .execute(",
-    "a verified payoff settles the instalment ledger immediately rather than waiting for the next cron run");
+  has(repaymentAction, "await creditLoanRepayment({",
+    "the Monify verification credits through the shared module rather than its own copy of the accounting");
+  has(transfer, "await creditLoanRepayment({",
+    "a confirmed bank transfer credits through the same module, so both channels move the same totals the same way");
+  has(credit, "set status = 'paid', amount_paid = $2, paid_at = now(), updated_at = now()\n      where id = $1 and status <> 'paid'\n      returning id",
+    "the credit is claimed on the row's own status, so two confirmations racing cannot both move the loan's totals");
+  has(credit, "if (!marked) {",
+    "losing that race is reported to the caller rather than silently crediting a second time");
+  has(credit, "const instalmentsSettled = await settleLoanInstalments(loan.id, isPaidOff).catch((error) => {",
+    "a verified payment settles the instalment ledger immediately rather than waiting for the next cron run");
+  has(credit, 'loan_paid_off = $4,\n            status = $5,',
+    "the credit writes the payoff flag and the loan status in the same statement as the paid total, so they cannot disagree");
+  has(credit, '[loan.id, newAmountPaid, nextPaymentDue, isPaidOff, isPaidOff ? "repaid" : "disbursed"],',
+    "a payoff marks the loan repaid and a part payment leaves it disbursed");
+  has(credit, "dedupeKey: `loan-repayment-${input.dedupeReference}`",
+    "the borrower's confirmation mail is deduped on the payment reference, so a double credit cannot double-email");
+  has(credit, 'template: isPaidOff ? "loan_paid_off" : "loan_payment_recorded",',
+    "the borrower is told which of the two things happened: an instalment paid, or the loan cleared");
   has(repaymentAction, "export async function runLoanRemindersNowAction()",
     "an administrator can run the reminder check on demand instead of waiting for 06:00 UTC");
   has(repaymentAction, "const user = await requireAdmin();",
@@ -860,7 +905,242 @@ async function main() {
     "the clamping comment names the wrong answer it prevents, so the next reader knows what to look for");
 
   /* ------------------------------------------------------------------------ */
-  /* 18. This guard is itself wired into every build gate                      */
+  /* 18. Repaying by bank transfer                                             */
+  /* ------------------------------------------------------------------------ */
+
+  /**
+   * The borrower-facing repayment path. Production has no working Monify
+   * checkout, so this is how a loan actually gets repaid — which makes the two
+   * failure modes here expensive: a borrower quoted the wrong figure, and a
+   * receipt credited without the money ever arriving. Every assertion below is
+   * about one of those two.
+   */
+  const migration47 = read("supabase/migrations/0047_loan_bank_transfer_repayments.sql");
+  has(migration47, "add column if not exists loan_repayment_bank_name text not null default 'Moniepoint MFB',",
+    "the platform's repayment bank is a settings column defaulted to the live account");
+  has(migration47, "add column if not exists loan_repayment_account_name text not null default 'QUINTESSENCE ICT HUB',",
+    "the account name is stored, not hardcoded in a component");
+  has(migration47, "add column if not exists loan_repayment_account_number text not null default '6766420602';",
+    "the account number is stored, so a change is a settings edit and not a deploy");
+  has(migration47, "add column if not exists method text not null default 'monify',",
+    "existing Monify rows keep their method, so nothing already verified is relabelled");
+  has(migration47, "add column if not exists instalment_number integer,",
+    "a payment records which instalment it covers, so it can be marked successful on its own");
+  has(migration47, "add column if not exists expires_at timestamptz,",
+    "the payment window has an end the database holds, not one a client computes");
+  has(migration47, "add column if not exists reviewed_by uuid references users(id),",
+    "whoever confirms a repayment is recorded against their user row");
+  has(migration47, "update loan_repayments set method = 'monify' where method is null or method not in ('monify', 'bank_transfer');",
+    "the method CHECK normalises unexpected values first, so a re-run cannot fail the deploy");
+  has(migration47, "check (status in ('awaiting_transfer', 'pending', 'awaiting_approval', 'paid', 'rejected', 'expired'))",
+    "the status CHECK allows exactly the states this flow and the Monify flow use");
+  has(migration47, "check (receipt_type in ('image/png', 'image/jpeg', 'application/pdf'))",
+    "only a real receipt format can be stored");
+  has(migration47, "create unique index if not exists loan_repayments_one_open_session\n  on loan_repayments(loan_application_id)\n  where method = 'bank_transfer' and status in ('awaiting_transfer', 'awaiting_approval');",
+    "one open payment session per loan is enforced by the database, so a double click cannot open two windows on one instalment");
+  has(migration47, "create index if not exists loan_repayments_review_idx",
+    "the review queue is indexed on what it filters by");
+  hasNot(migration47, "alter table loan_repayments enable row level security",
+    "0047 does not re-enable RLS: production already has it on with two policies, and re-declaring it here would hide that from the next reader");
+  hasNot(migration47, "revoke",
+    "0047 does not touch grants, which migration 0005 already settled");
+
+  // `settingsLib` was read once earlier in this scope; the same file is reused here.
+  has(settingsLib, 'export const DEFAULT_LOAN_REPAYMENT_BANK_NAME = "Moniepoint MFB";',
+    "the code's fallback bank matches the column default");
+  has(settingsLib, 'export const DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME = "QUINTESSENCE ICT HUB";',
+    "the code's fallback account name matches the column default");
+  has(settingsLib, 'export const DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER = "6766420602";',
+    "the code's fallback account number matches the column default");
+  has(settingsLib, 'String(row.loan_repayment_account_number ?? "").replace(/\\D/g, "")',
+    "the account number is reduced to digits on load, so a stray space cannot be rendered to a borrower about to type it into a bank app");
+
+  has(transfer, "export const LOAN_TRANSFER_WINDOW_MINUTES = 20;",
+    "the payment window is 20 minutes and named in one place");
+  has(transfer, "now() + make_interval(mins => $9)",
+    "the expiry is set by the database from that constant, not by a client-side clock");
+  has(transfer, "if (!session.windowClosed) return { session, reused: true };",
+    "returning to the page inside the window reuses the session, so a refresh cannot restart the countdown");
+  has(transfer, 'if (existing && existing.status === "awaiting_approval") {',
+    "a receipt already in for review blocks a new session, so a borrower cannot open a second window on money already submitted");
+  has(transfer, "set status = 'expired', updated_at = now()\n        where loan_application_id = $1 and method = 'bank_transfer'\n          and status = 'awaiting_transfer' and expires_at < now()",
+    "a window that ran out is marked expired, which is what lets the borrower start again");
+  has(transfer, ".filter((view) => view.status !== \"paid\")",
+    "the session locks to the next UNPAID instalment");
+  has(transfer, "amount: next.outstanding > CENT ? next.outstanding : next.amount,",
+    "the locked amount is that instalment's outstanding figure, never the flat monthly payment");
+  has(transfer, "if (isUniqueViolation(error)) {",
+    "losing the one-open-session race returns the session that won instead of erroring at the borrower");
+  has(transfer, "const mime = receiptMime(bytes);",
+    "the receipt is checked by magic bytes through the same gate the vendor transfer flow uses, not by its filename");
+  has(transfer, "This payment window has closed. Start a new payment session",
+    "a receipt cannot be uploaded into a closed window, and the borrower is told what to do instead");
+  has(transfer, "where id = $1 and status in ('awaiting_transfer', 'rejected')\n        returning id",
+    "the submit is claimed on the row's own status, so two racing uploads cannot both alert staff");
+  has(transfer, "status = 'awaiting_approval', review_note = null",
+    "submitting moves the row to awaiting approval and clears any earlier rejection reason");
+  has(transfer, 'type: "loan_repayment_review",',
+    "submitting raises a review notification for staff");
+  has(transfer, 'emailTemplate: "loan_repayment_receipt_review",',
+    "and a review email");
+  has(transfer, "dedupeKey: `loan-transfer:${session.id}:submitted`",
+    "the staff alert is deduped per session, so a repeated submit notifies nobody twice");
+  has(transfer, "officerPath: \"/agent/loan-repayments\",\n      adminPath: \"/admin/loan-repayments\",",
+    "staff are linked to the dedicated review queue, not to the general loan dashboard");
+  has(transfer, "if (actor.role === \"super_admin\") return true;",
+    "a super administrator may confirm any loan");
+  has(transfer, 'return assigned.length > 0 && assigned === (actor.email ?? "").trim().toLowerCase();',
+    "anyone else may confirm only a loan naming them as its assigned officer, matched case-insensitively");
+  has(transfer, "Only the loan officer assigned to this loan, or a super administrator, can confirm it.",
+    "holding an admin role is deliberately not enough to move a borrower's balance");
+  has(transfer, 'if (row.status !== "awaiting_approval") {',
+    "only a submitted receipt can be confirmed");
+  has(transfer, "credit would overpay it. It has most likely already been recorded another way",
+    "a credit larger than what the loan still owes is refused, which is what stops one instalment being paid twice through two channels");
+  has(transfer, "dedupeReference: row.payment_reference ?? row.id,",
+    "the confirmation credits through the shared module using the transfer's own reference");
+  has(transfer, "set status = 'rejected', reviewed_at = now(), reviewed_by = $2, review_note = $3",
+    "a rejection records who rejected it and why");
+  check(
+    transfer.split("and ($1::boolean or lower(coalesce(l.agent_assigned, '')) = lower($2))").length - 1 === 2,
+    "the review queue AND its badge count are both scoped by the loan's own assigned officer, so neither can widen an officer's view of the book",
+  );
+  has(transfer, "order by (r.status = 'awaiting_approval') desc, r.submitted_at desc",
+    "the queue puts what still needs a decision first");
+  hasNot(transfer, "amount: Number(formData",
+    "the borrower never supplies an amount: the figure is locked to the instalment");
+
+  const transferAction = read("src/app/actions/loan-transfer.ts");
+  has(transferAction, "const user = await requireUser();",
+    "opening a session and uploading a receipt both require a signed-in borrower");
+  has(transferAction, "const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;",
+    "the receipt is capped at 2 MB");
+  has(transferAction, 'if (file.size > MAX_RECEIPT_BYTES) throw new Error("The receipt must be no larger than 2 MB.");',
+    "and that cap is enforced before the bytes are read, so a declared constant cannot sit unused");
+  has(transferAction, "if (!(file instanceof File) || !file.size) {",
+    "an empty or missing file is refused rather than stored as a blank receipt");
+  has(transferAction, "async function requireLoanReviewer(): Promise<LoanReviewActor> {",
+    "reviewing is gated on being loan staff before the per-loan check runs");
+  has(transferAction, "actor = await requireLoanReviewer();",
+    "and the review action actually calls that gate, so the actor's role can never come from the form");
+  hasNot(transferAction, "role: String(form.get(",
+    "no action builds an actor from submitted form data");
+  has(transferAction, 'if (decision === "approve" && form.get("confirmedCredit") !== "on") {',
+    "confirming requires an explicit statement that the credit was checked, because a receipt image can be edited");
+  has(transferAction, 'if (decision === "reject" && note.length < 5) {',
+    "a rejection requires a reason the borrower can act on");
+  has(transferAction, 'revalidatePath("/admin/loan-repayments");\n  revalidatePath("/agent/loan-repayments");',
+    "both review queues are revalidated, so a confirmation shows without a manual reload");
+  has(transferAction, "Keep the receipt from your bank app: you cannot submit without it.",
+    "the borrower is told to keep the receipt at the moment the window opens");
+  hasNot(transferAction, 'form.get("amount")',
+    "no server action in this flow reads an amount from the form");
+
+  const receiptRoute = read("src/app/api/loan-repayment-receipts/[id]/route.ts");
+  has(receiptRoute, 'if (!user) return new Response("Sign in required", { status: 401 });',
+    "the receipt route requires a signed-in user");
+  has(receiptRoute, "const allowed = user.id === row.user_id || user.role === \"super_admin\" || isAssignedOfficer;",
+    "a receipt is visible only to its borrower, the assigned officer and super administrators");
+  has(receiptRoute, 'if (!allowed) return new Response("Not found", { status: 404 });',
+    "an unauthorised reader gets 404 rather than 403, so the route cannot be used to discover which ids exist");
+  has(receiptRoute, '"Content-Disposition": `attachment; filename="loan-repayment-receipt.${extension}"`',
+    "the receipt is downloaded, never rendered inline in the app's origin");
+  has(receiptRoute, '"Cache-Control": "private, no-store, max-age=0"',
+    "a financial document is not cached");
+  has(receiptRoute, '"X-Content-Type-Options": "nosniff"', "the browser cannot reinterpret the bytes");
+  has(receiptRoute, "\"Content-Security-Policy\": \"default-src \'none\'; sandbox\"",
+    "an uploaded file cannot execute anything");
+  has(receiptRoute, "and r.method = 'bank_transfer'",
+    "the route only ever serves this flow's receipts");
+
+  const repayPage = read("src/app/account/repay-loan/page.tsx");
+  has(repayPage, "loadBorrowerTransferSession(user.id, loan.id)",
+    "the borrower's page loads their own session, scoped to their user id");
+  has(repayPage, "<LoanTransferCountdown expiresAt={session.expiresAt} nowMs={nowMs} />",
+    "the page renders the 20-minute countdown");
+  has(repayPage, '{session?.status === "awaiting_approval" ? <TransferStatusRefresh /> : null}',
+    "the page auto-refreshes only while a receipt waits on a human, so it cannot re-render an amount input underneath someone typing");
+  has(repayPage, "{session.bankName}", "the page shows the bank");
+  has(repayPage, "{session.accountName}", "the page shows the account name");
+  has(repayPage, "{session.accountNumber}", "the page shows the account number");
+  has(repayPage, "{formatMoney(session.amount)}",
+    "the page shows the locked amount, formatted, and never an input for it");
+  has(repayPage, "{session.reference}", "the page shows the narration to type into the bank app");
+  has(repayPage, "Keep your receipt and upload it.",
+    "the borrower is told to keep the receipt because they must upload it");
+  has(repayPage, "<strong>Do not pay a second time.</strong>",
+    "a borrower waiting on confirmation is told not to pay again");
+  hasNot(repayPage, 'name="amount_to_pay"',
+    "the bank-transfer path offers no editable amount: the figure is the instalment's");
+
+  const transferForms = read("src/components/loan-transfer-forms.tsx");
+  has(transferForms, "const [clock, setClock] = useState<number>(nowMs);",
+    "the countdown starts from the server's clock reading, so the first client paint matches the HTML it replaces");
+  has(transferForms, "window.setInterval(() => setClock(Date.now()), 1000)",
+    "the window ticks once a second");
+  has(transferForms, '<span className="sr-only">',
+    "the ticking clock has a screen-reader equivalent rather than being announced every second");
+  has(transferForms, "Start a new payment session below. It shows the same instalment and the same amount",
+    "the expired state tells the borrower a new session matches money already sent");
+  has(transferForms, "Do not transfer a second time.",
+    "the expired state warns against paying twice");
+  has(transferForms, '<strong>Keep your receipt of payment.</strong> You must upload it to submit',
+    "the upload form repeats the instruction to keep the receipt");
+  has(transferForms, 'accept="image/png,image/jpeg,application/pdf"',
+    "the file picker offers exactly the formats the server accepts");
+  has(transferForms, "PNG, JPEG or PDF \u00b7 maximum 2 MB",
+    "the size limit is stated before the borrower picks a file, not after a failed upload");
+  has(transferForms, "Only you, your assigned loan officer and platform",
+    "the borrower is told who can see their receipt");
+  has(transferForms, "receipt alone is not proof of credit.",
+    "the review form states why the checkbox exists");
+  has(transferForms, 'name="confirmedCredit"',
+    "the reviewer has to confirm the credit explicitly");
+  hasNot(transferForms, 'name="confirmedCredit" className="mt-1" defaultChecked',
+    "that checkbox is never pre-ticked: a confirmation nobody made is worse than no confirmation at all");
+  has(transfer, "if (result.kind === \"window_closed\") {",
+    "the closed-window refusal is raised after the transaction commits, so the write marking the session expired survives it");
+  has(transfer, "type Outcome =",
+    "refusals inside the transaction are returned as values rather than thrown, because a throw would roll back the expiry mark");
+
+  const reviewQueue = read("src/components/loan-repayment-review.tsx");
+  has(reviewQueue, "loadLoanTransferQueue(actor)",
+    "the queue renders exactly what the actor is allowed to see");
+  has(reviewQueue, "Date.parse(row.submittedAt as string) > Date.parse(row.expiresAt as string)",
+    "a receipt submitted after its window closed is flagged to the reviewer");
+  has(reviewQueue, "A receipt is not proof of credit, and it can be edited.",
+    "the queue says out loud why a receipt does not settle a repayment");
+  has(reviewQueue, '<LoanTransferReviewForm repaymentId={row.id} />',
+    "each waiting receipt carries its own review form");
+  has(reviewQueue, "/api/loan-repayment-receipts/",
+    "the reviewer opens the receipt through the guarded route, not a raw column");
+
+  has(read("src/app/admin/loan-repayments/page.tsx"), "const user = await requireAdmin();",
+    "the super-admin queue is administrator-gated");
+  const agentQueue = read("src/app/agent/loan-repayments/page.tsx");
+  has(agentQueue, "const user = await requireUser();", "the officer queue requires a signed-in user");
+  has(agentQueue, "if (!getLoanAgentByEmail(user.email)) {\n    redirect(\"/forbidden\");",
+    "and the LOAN_AGENTS registry, so the route cannot be reached by any signed-in customer");
+
+  const adminLayout = read("src/app/admin/layout.tsx");
+  has(adminLayout, 'href: "/admin/loan-repayments",',
+    "the super-admin navigation links the review queue");
+  has(adminLayout, 'href: "/agent/loan-repayments",',
+    "the officer navigation links their own queue");
+  has(adminLayout, "and ($1::boolean or lower(coalesce(l.agent_assigned, '')) = lower($2))) as repayment_reviews",
+    "the navigation badge counts only the receipts this person may act on");
+
+  has(email, 'case "loan_repayment_receipt_review":',
+    "the staff review email template exists");
+  has(email, 'case "loan_repayment_receipt_rejected":',
+    "the borrower's rejection email template exists");
+  has(email, "A receipt is not proof of credit. Check the exact amount arrived",
+    "the staff email says what to check before confirming");
+  has(email, "Do not make a second transfer until you have spoken to us.",
+    "the rejection email stops a borrower from paying twice in frustration");
+
+  /* ------------------------------------------------------------------------ */
+  /* 19. This guard is itself wired into every build gate                      */
   /* ------------------------------------------------------------------------ */
 
   // A guard that nothing runs is a guard that cannot fail. These assertions are
@@ -877,8 +1157,8 @@ async function main() {
     packageJson.indexOf("tsx scripts/test-loan-repayments.ts && next build") > -1,
     "the guard runs before `next build` rather than after it, so a failure stops the artifact",
   );
-  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:db"',
-    "`npm test` includes the guard, ahead of the database checks that need seeded stores");
+  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-transfer-e2e && npm run test:db"',
+    "`npm test` includes the guard and both database walks, ahead of the database checks that need seeded stores");
 
   /**
    * The database-level walk of the reminder job is deliberately NOT in `build`
@@ -889,6 +1169,26 @@ async function main() {
    */
   has(packageJson, '"test:loan-e2e": "tsx scripts/test-loan-reminders-e2e.ts"',
     "the database-level reminder test has its own npm script");
+  has(packageJson, '"test:loan-transfer-e2e": "tsx scripts/test-loan-transfer-e2e.ts"',
+    "the database-level bank-transfer test has its own npm script");
+  check(
+    packageJson.indexOf("test:loan-transfer-e2e && npm run test:db") > 0,
+    "the bank-transfer walk runs before test:db, which fails on unseeded local stores and would mask its result",
+  );
+  const transferE2e = read("scripts/test-loan-transfer-e2e.ts");
+  has(transferE2e, "startLoanTransferSession(", "the database-level test drives the real session opener");
+  has(transferE2e, "submitLoanTransferReceipt(", "it drives the real receipt upload");
+  has(transferE2e, "reviewLoanTransfer(", "it drives the real confirmation");
+  has(transferE2e, "delete from loan_repayments",
+    "it starts from a clean slate, so it cannot pass on a previous run's leftovers");
+  has(transferE2e, "the database refuses a second open bank-transfer session on the same loan",
+    "it proves the one-open-session unique index actually rejects a duplicate, rather than trusting the application check");
+  has(transferE2e, "an unassigned admin is refused at the database boundary too",
+    "it proves review authority is enforced in the module, not only in the server action");
+  has(transferE2e, "would overpay it",
+    "it proves a credit larger than the loan's remaining balance is refused");
+  has(transferE2e, "at \u20a6220,000 \u2014 not the flat \u20a620,000 monthly figure",
+    "it proves the locked amount follows the plan's balloon instalment, not the flat monthly figure");
   hasNot(packageJson, '"build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && npm run test:loan-e2e',
     "the build gate stays filesystem-only, so it cannot fail on an unreachable database");
   const e2e = read("scripts/test-loan-reminders-e2e.ts");
@@ -918,7 +1218,9 @@ async function main() {
     + "advance and overdue reminders fire once per configured tier and catch up a missed run in a single message, "
     + "the borrower, assigned officer and super admins are each notified in the panel and by email without duplication, "
     + "officer dashboards stay scoped to their own portfolio, "
-    + "and every countdown renders a whole-day label that stands without JavaScript",
+    + "every countdown renders a whole-day label that stands without JavaScript, "
+    + "and a borrower can repay by bank transfer inside a 20-minute window against a locked instalment amount "
+    + "that only the assigned officer or a super administrator can confirm after checking the credit",
   );
 }
 

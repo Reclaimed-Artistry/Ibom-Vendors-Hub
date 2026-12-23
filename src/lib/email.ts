@@ -628,6 +628,41 @@ function template(name: string, data: EmailData): RenderedEmail {
         footnote: "The borrower has been sent the same reminder by email and in-app notification. No further action is needed unless the instalment stays unpaid.",
       };
 
+    // Sent by src/lib/loan-transfer.ts the moment a borrower uploads a
+    // bank-transfer receipt. It reaches the assigned loan officer and the super
+    // administrators; the repayment is not marked successful until one of them
+    // confirms the credit actually arrived.
+    case "loan_repayment_receipt_review":
+      return {
+        subject: data.subject ?? "Loan repayment receipt to confirm · Ibom Vendors Hub",
+        heading: data.heading ?? "A borrower uploaded a loan repayment receipt",
+        intro:
+          data.message ??
+          "A borrower submitted a bank-transfer receipt for a loan repayment. Confirm the credit before marking it successful.",
+        rows: (data.rows as Array<[string, string]>) ?? [],
+        cta: { label: "Review and confirm payment", href: data.link ?? url("/admin/loan-repayments") },
+        footnote:
+          "A receipt is not proof of credit. Check the exact amount arrived in the platform account before confirming, and reject with a note if it did not.",
+      };
+
+    // Sent to the borrower when a reviewer rejects their receipt, so they know
+    // why and that they should not simply pay a second time.
+    case "loan_repayment_receipt_rejected":
+      return {
+        subject: data.subject ?? "Your loan repayment receipt needs attention · Ibom Vendors Hub",
+        heading: "Your repayment receipt was not confirmed",
+        intro:
+          data.message ??
+          "We could not confirm your loan repayment from the receipt you uploaded.",
+        rows: [
+          ["Amount submitted", String(data.amountPaid ?? "")],
+          ["What our reviewer said", String(data.note ?? "")],
+        ],
+        cta: { label: "Open my repayment page", href: data.link ?? url("/account/repay-loan") },
+        footnote:
+          "Do not make a second transfer until you have spoken to us. If the money already left your account, start a new payment session and upload the same receipt there so it can be matched.",
+      };
+
     default:
       return {
         subject: data.subject ?? "Ibom Vendors Hub",

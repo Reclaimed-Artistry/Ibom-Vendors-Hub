@@ -36,6 +36,9 @@ export default async function AdminSettingsPage() {
                 loanAdvanceReminderDays: settings.loan_advance_reminder_days.join(", "),
                 loanOverdueReminderDays: settings.loan_overdue_reminder_days.join(", "),
                 loanRemindersEnabled: settings.loan_reminders_enabled,
+                loanRepaymentBankName: settings.loan_repayment_bank_name,
+                loanRepaymentAccountName: settings.loan_repayment_account_name,
+                loanRepaymentAccountNumber: settings.loan_repayment_account_number,
               }}
             />
           </div>

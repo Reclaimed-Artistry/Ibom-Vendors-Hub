@@ -7,7 +7,15 @@ import { systemDb, withSystem } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
 import { retryFailedEmails, sendEmail } from "@/lib/email";
-import { emailFrom, getSettings, mailProvider, url } from "@/lib/settings";
+import {
+  DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME,
+  DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
+  DEFAULT_LOAN_REPAYMENT_BANK_NAME,
+  emailFrom,
+  getSettings,
+  mailProvider,
+  url,
+} from "@/lib/settings";
 import {
   DEFAULT_ADVANCE_REMINDER_DAYS,
   DEFAULT_OVERDUE_REMINDER_DAYS,
@@ -638,7 +646,9 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
            require_vendor_approval=$9, payments_enabled=$10, sandbox_payments=$11,
            maintenance_mode=$12, email_from=$13,
            loan_advance_reminder_days=$14, loan_overdue_reminder_days=$15,
-           loan_reminders_enabled=$16, updated_at=now()
+           loan_reminders_enabled=$16,
+           loan_repayment_bank_name=$17, loan_repayment_account_name=$18,
+           loan_repayment_account_number=$19, updated_at=now()
          where id = 1`,
         [
           str("platformName") || "Ibom Vendors Hub",
@@ -660,6 +670,12 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
           normaliseReminderDays(str("loanAdvanceReminderDays"), DEFAULT_ADVANCE_REMINDER_DAYS),
           normaliseReminderDays(str("loanOverdueReminderDays"), DEFAULT_OVERDUE_REMINDER_DAYS),
           formData.get("loanRemindersEnabled") === "on",
+          // Digits only: a stray space or dash in an account number is invisible
+          // on screen and sends a real repayment to the wrong place.
+          str("loanRepaymentBankName") || DEFAULT_LOAN_REPAYMENT_BANK_NAME,
+          str("loanRepaymentAccountName") || DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME,
+          str("loanRepaymentAccountNumber").replace(/[^0-9]/g, "") ||
+            DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
         ],
       );
       await logActivity(

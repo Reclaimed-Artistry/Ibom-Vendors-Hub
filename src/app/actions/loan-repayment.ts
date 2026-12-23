@@ -10,6 +10,7 @@ import { runLoanRepaymentReminders } from "@/lib/loan-repayment-monitor";
 import { sendEmail } from "@/lib/email";
 import { url } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
+import { creditLoanRepayment } from "@/lib/loan-repayment-credit";
 
 export interface LoanRepaymentState {
   checkoutUrl?: string;
@@ -17,20 +18,6 @@ export interface LoanRepaymentState {
   message?: string;
 }
 
-function advanceDueDate(currentDue: string | null, frequency: string | null): string {
-  const base = currentDue ? new Date(currentDue) : new Date();
-  const normalized = (frequency ?? "").trim().toLowerCase();
-  if (normalized === "weekly") {
-    base.setDate(base.getDate() + 7);
-  } else if (normalized === "bi-weekly" || normalized === "biweekly") {
-    base.setDate(base.getDate() + 14);
-  } else if (normalized === "daily") {
-    base.setDate(base.getDate() + 1);
-  } else {
-    base.setMonth(base.getMonth() + 1);
-  }
-  return base.toISOString().slice(0, 10);
-}
 
 /**
  * Initialise a Monify checkout for a loan repayment.
@@ -183,99 +170,14 @@ export async function verifyLoanRepaymentAction(
     return { error: "Payment has not been confirmed yet." };
   }
 
-  const loan = await systemDb.maybeOne<{
-    id: string;
-    full_name: string;
-    email: string | null;
-    amount_paid: number;
-    total_repayable: number;
-    next_payment_due: string | null;
-    repayment_frequency: string | null;
-  }>(
-    `select l.id, l.full_name, u.email,
-            coalesce(l.amount_paid, 0) as amount_paid,
-            coalesce(l.approved_total_repayable, l.total_repayable) as total_repayable,
-            l.next_payment_due, l.repayment_frequency
-       from loan_applications l
-       left join users u on u.id = l.user_id
-      where l.id = $1`,
-    [repayment.loan_application_id],
-  );
-
-  if (!loan) {
-    return { error: "Loan application not found." };
+  let credit: Awaited<ReturnType<typeof creditLoanRepayment>>;
+  try {
+    credit = await creditLoanRepayment({ repaymentId: repayment.id, dedupeReference: cleanRef });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not record this repayment." };
   }
-
-  const paidAmount = Number(repayment.amount_due);
-  const newAmountPaid = Number(loan.amount_paid) + paidAmount;
-  const totalRepayable = Number(loan.total_repayable);
-  const isPaidOff = newAmountPaid >= totalRepayable;
-  const nextDue = isPaidOff ? null : advanceDueDate(loan.next_payment_due, loan.repayment_frequency);
-
-  const marked = await systemDb.maybeOne<{ id: string }>(
-    `update loan_repayments
-        set status = 'paid', amount_paid = $2, paid_at = now(), updated_at = now()
-      where id = $1 and status = 'pending'
-      returning id`,
-    [repayment.id, paidAmount],
-  );
-  if (!marked) {
+  if (!credit.credited) {
     return { message: "Payment already verified.", paid: true };
-  }
-
-  await systemDb.execute(
-    `update loan_applications
-        set amount_paid = $2,
-            payment_count = coalesce(payment_count, 0) + 1,
-            last_payment_date = current_date,
-            next_payment_due = $3,
-            loan_paid_off = $4,
-            status = $5,
-            updated_at = now()
-      where id = $1`,
-    [
-      loan.id,
-      newAmountPaid,
-      nextDue,
-      isPaidOff,
-      isPaidOff ? "repaid" : "disbursed",
-    ],
-  );
-
-  // Settle the instalment ledger immediately rather than waiting for the daily
-  // reminder job, so the borrower's own loan page and the staff dashboards show
-  // the schedule as paid the moment the payment verifies. Individual instalments
-  // covered by a partial payment are settled by the job's allocation pass; a
-  // payoff closes every remaining one.
-  if (isPaidOff) {
-    await systemDb
-      .execute(
-        `update loan_instalments
-            set settled_at = now(), updated_at = now()
-          where loan_application_id = $1 and settled_at is null`,
-        [loan.id],
-      )
-      .catch((error) => console.error("loan instalment settlement failed", error));
-  }
-
-  if (loan.email) {
-    await sendEmail({
-      to: loan.email,
-      template: isPaidOff ? "loan_paid_off" : "loan_payment_recorded",
-      dedupeKey: `loan-repayment-${cleanRef}`,
-      data: {
-        name: loan.full_name,
-        subject: isPaidOff ? "Your loan has been fully repaid" : "Loan payment received",
-        message: isPaidOff
-          ? "Congratulations — you have fully repaid your loan."
-          : `Your payment of ${formatMoney(paidAmount, "NGN")} has been recorded.`,
-        applicationReference: loan.id,
-        amountPaid: formatMoney(paidAmount, "NGN"),
-        totalPaid: formatMoney(newAmountPaid, "NGN"),
-        remainingBalance: formatMoney(Math.max(0, totalRepayable - newAmountPaid), "NGN"),
-        link: url("/account/loans"),
-      },
-    }).catch((err) => console.error("loan repayment email failed", err));
   }
 
   revalidatePath("/account");
