@@ -8,6 +8,8 @@ import { getSettings } from "@/lib/settings";
 import { formatMoney, formatDate, timeAgo } from "@/lib/utils";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { ReviewCountdown } from "@/components/review-countdown";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
+import { loadLoanCountdowns } from "@/lib/loan-repayment-monitor";
 
 export const metadata: Metadata = { title: "Admin overview · Ibom Vendors Hub" };
 
@@ -15,7 +17,7 @@ export default async function AdminOverviewPage() {
   const adminUser = await requireAdmin();
   const settings = await getSettings();
 
-  const [stats, pendingStores, recentVendors, payments, activity, loanStats, recentLoans] = await Promise.all([
+  const [stats, pendingStores, recentVendors, payments, activity, loanStats, recentLoans, loanCountdowns] = await Promise.all([
     systemDb.maybeOne<{
       stores: number;
       active: number;
@@ -79,7 +81,14 @@ export default async function AdminOverviewPage() {
         order by case when assessment_status = 'pending' then 0 else 1 end, created_at desc
         limit 5`,
     ),
+    // Nearest instalment due across the book, for the countdown on the loan card.
+    loadLoanCountdowns(),
   ]);
+
+  const nowMs = Date.now();
+  const nextDueEntry = loanCountdowns.find((entry) => entry.next !== null) ?? null;
+  const nextDueInstalment = nextDueEntry?.next ?? null;
+  const overdueInstalments = loanCountdowns.reduce((sum, entry) => sum + entry.overdueCount, 0);
 
   return (
     <div className="space-y-4">
@@ -220,6 +229,34 @@ export default async function AdminOverviewPage() {
               </div>
             }
           />
+          {nextDueInstalment && nextDueEntry ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 bg-gradient-to-br from-brand-50/60 via-white to-white px-5 py-3">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                  <CalendarClock className="size-3.5 text-brand-600" aria-hidden="true" />
+                  Next loan repayment due
+                  {overdueInstalments > 0 ? (
+                    <Badge tone="danger">
+                      {overdueInstalments} overdue
+                    </Badge>
+                  ) : null}
+                </p>
+                <p className="mt-1 text-sm font-semibold text-ink-900">
+                  <Link href="/admin/loans" className="hover:text-brand-700 hover:underline">
+                    {nextDueEntry.loan.borrower_name}
+                  </Link>{" "}
+                  · instalment {nextDueInstalment.number} ·{" "}
+                  {formatMoney(nextDueInstalment.outstanding > 0 ? nextDueInstalment.outstanding : nextDueInstalment.amount)}{" "}
+                  due {formatDate(nextDueInstalment.dueDate)}
+                </p>
+              </div>
+              <LoanRepaymentCountdown
+                dueDate={nextDueInstalment.dueDate}
+                nowMs={nowMs}
+                variant="panel"
+              />
+            </div>
+          ) : null}
           {recentLoans.length === 0 ? (
             <EmptyState
               icon={<FileText className="size-5" />}

@@ -2,11 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
-import { formatMoney, timeAgo } from "@/lib/utils";
-import { Badge, PageHeader, StatCard } from "@/components/ui";
+import { getSettings } from "@/lib/settings";
+import { formatDate, formatMoney, timeAgo } from "@/lib/utils";
+import { loadLoanCountdowns } from "@/lib/loan-repayment-monitor";
+import { runLoanRemindersNowAction } from "@/app/actions/loan-repayment";
+import { Badge, Alert, Card, PageHeader, StatCard } from "@/components/ui";
+import { LoanRepaymentSchedule } from "@/components/loan-repayment-schedule";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
+import { SubmitButton } from "@/components/submit-button";
 import {
   AlertCircle,
   ArrowRight,
+  CalendarClock,
   Clock,
   CreditCard,
   RefreshCw,
@@ -52,10 +59,15 @@ interface LoanRow {
   agent_assigned: string | null;
 }
 
-export default async function AdminLoansOverviewPage() {
+export default async function AdminLoansOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reminders?: string; loans?: string; advance?: string; overdue?: string; materialised?: string; settled?: string; disabled?: string }>;
+}) {
   const user = await requireAdmin();
+  const params = await searchParams;
 
-  const [stats, allLoans, overdueLoans, recentActivity] =
+  const [stats, allLoans, overdueLoans, recentActivity, countdowns, settings] =
     await Promise.all([
       systemDb.maybeOne<LoanStats>(
         `select
@@ -121,12 +133,28 @@ export default async function AdminLoansOverviewPage() {
           order by l.updated_at desc
           limit 20`,
       ),
+      // The instalment ledger, with paid position and countdown derived per row.
+      // Materialises schedules for any loan disbursed before the ledger existed,
+      // so an older loan still shows a plan instead of an empty panel.
+      loadLoanCountdowns(),
+      getSettings(),
     ]);
 
   const overdueAmount = overdueLoans.reduce(
     (sum, l) => sum + Number(l.total_repayable) - Number(l.amount_paid),
     0,
   );
+
+  // One clock reading for the whole page, so every countdown on it agrees about
+  // what time it is and the server HTML matches the client's first paint.
+  const nowMs = Date.now();
+  // loadLoanCountdowns() returns loans ordered by soonest instalment, so the
+  // first entry with a next instalment is the portfolio's nearest due date.
+  const soonest = countdowns.find((entry) => entry.next !== null) ?? null;
+  const portfolioNext = soonest?.next ?? null;
+  const trackedInstalments = countdowns.reduce((sum, entry) => sum + entry.instalments.length, 0);
+  const overdueInstalments = countdowns.reduce((sum, entry) => sum + entry.overdueCount, 0);
+  const outstandingOnPlan = countdowns.reduce((sum, entry) => sum + entry.outstandingTotal, 0);
 
   return (
     <div className="space-y-4 ivh-animate-in">
@@ -180,6 +208,131 @@ export default async function AdminLoansOverviewPage() {
         />
       </div>
 
+      {/* Result of a manual reminder run, carried back on the query string. */}
+      {params.reminders ? (
+        <div className="ivh-animate-in ivh-stagger-2">
+          <Alert tone={params.reminders === "failed" ? "danger" : "success"}>
+            <p className="text-sm font-semibold">
+              {params.reminders === "failed"
+                ? "Loan reminder run failed"
+                : Number(params.advance ?? 0) + Number(params.overdue ?? 0) > 0
+                  ? "Loan reminders sent"
+                  : "Loan reminder check complete — nothing was due to send"}
+            </p>
+            <p className="mt-1 text-xs text-ink-600">
+              {params.reminders === "failed"
+                ? "The scheduled job raised an error. Nothing was sent; check the audit log for detail."
+                : `${params.loans ?? "0"} open loan(s) scanned · ${params.advance ?? "0"} advance and ${params.overdue ?? "0"} overdue reminder(s) sent · ${params.materialised ?? "0"} instalment(s) newly scheduled · ${params.settled ?? "0"} settled.`}
+            </p>
+            {params.disabled === "1" && params.reminders !== "failed" ? (
+              <p className="mt-1 text-xs text-ink-600">
+                Automated reminders are switched off in Platform settings, so the schedule was
+                maintained but no messages were sent.
+              </p>
+            ) : null}
+            <p className="mt-1 text-xs text-ink-500">
+              Running this again today sends nothing further: each instalment records how many
+              reminder tiers have already fired.
+            </p>
+          </Alert>
+        </div>
+      ) : null}
+
+      {/* Repayment countdown — the next instalment due across the whole book */}
+      <div className="ivh-animate-in ivh-stagger-3">
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink-100 bg-gradient-to-br from-brand-50/60 via-white to-white px-5 py-4">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                <CalendarClock className="size-3.5 text-brand-600" aria-hidden="true" />
+                Next loan repayment due
+              </p>
+              {portfolioNext && soonest ? (
+                <>
+                  <p className="mt-1 text-lg font-bold text-ink-900">
+                    <Link
+                      href={`/admin/loan-assessments/${soonest.loan.id}`}
+                      className="hover:text-brand-700 hover:underline"
+                    >
+                      {soonest.loan.borrower_name}
+                    </Link>{" "}
+                    ·{" "}
+                    {formatMoney(portfolioNext.outstanding > 0 ? portfolioNext.outstanding : portfolioNext.amount)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    Instalment {portfolioNext.number} of {soonest.instalments.length} —{" "}
+                    {portfolioNext.description || "scheduled payment"} · due{" "}
+                    {formatDate(portfolioNext.dueDate)}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-lg font-bold text-ink-900">No open repayment plan</p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    Countdowns appear once a loan is disbursed and its instalments are scheduled
+                    from the approved repayment plan.
+                  </p>
+                </>
+              )}
+            </div>
+            {portfolioNext ? (
+              <LoanRepaymentCountdown
+                dueDate={portfolioNext.dueDate}
+                nowMs={nowMs}
+                variant="panel"
+              />
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 border-b border-ink-100 px-5 py-3 sm:grid-cols-3">
+            <div>
+              <p className="stat-label">Instalments tracked</p>
+              <p className="mt-1 text-sm font-semibold text-ink-900">{trackedInstalments}</p>
+            </div>
+            <div>
+              <p className="stat-label">Instalments overdue</p>
+              <p className={`mt-1 text-sm font-semibold ${overdueInstalments > 0 ? "text-red-700" : "text-ink-900"}`}>
+                {overdueInstalments}
+              </p>
+            </div>
+            <div>
+              <p className="stat-label">Outstanding on plan</p>
+              <p className="mt-1 text-sm font-semibold text-ink-900">
+                {formatMoney(outstandingOnPlan)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <p className="min-w-0 flex-1 text-xs text-ink-500">
+              {settings.loan_reminders_enabled ? (
+                <>
+                  Reminders go to the borrower, the assigned officer and super admins{" "}
+                  <strong className="font-semibold text-ink-700">
+                    {settings.loan_advance_reminder_days.join(", ")}
+                  </strong>{" "}
+                  day(s) before each due date, escalating{" "}
+                  <strong className="font-semibold text-ink-700">
+                    {settings.loan_overdue_reminder_days.join(", ")}
+                  </strong>{" "}
+                  day(s) after. One message per tier, never repeated.
+                </>
+              ) : (
+                <>
+                  Automated reminders are <strong className="font-semibold text-red-700">off</strong>{" "}
+                  in Platform settings. Schedules and countdowns below stay live.
+                </>
+              )}
+            </p>
+            <form action={runLoanRemindersNowAction} className="shrink-0">
+              <SubmitButton className="btn-secondary btn-sm" pendingLabel="Checking…">
+                Run reminder check now
+              </SubmitButton>
+            </form>
+          </div>
+        </Card>
+      </div>
+
       {/* Financial summary */}
       <div className="grid gap-3 sm:grid-cols-3 ivh-animate-in ivh-stagger-3">
         <StatCard
@@ -212,6 +365,39 @@ export default async function AdminLoansOverviewPage() {
           </p>
         </div>
       )}
+
+      {/* Per-loan instalment schedules, each row with its own countdown */}
+      <div className="space-y-4 ivh-animate-in ivh-stagger-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-400">
+            Repayment schedules &amp; countdowns
+          </h2>
+          <p className="text-xs text-ink-500">
+            Ordered by the soonest instalment due. Paid position is worked out from what the
+            borrower has actually paid, oldest instalment first.
+          </p>
+        </div>
+        {countdowns.length === 0 ? (
+          <Card className="card-pad">
+            <p className="text-sm text-ink-500">
+              No disbursed loan has an open repayment plan right now.
+            </p>
+          </Card>
+        ) : (
+          countdowns.map((entry) => (
+            <LoanRepaymentSchedule
+              key={entry.loan.id}
+              borrowerName={entry.loan.borrower_name}
+              reference={entry.loan.id.slice(0, 8)}
+              instalments={entry.instalments}
+              next={entry.next}
+              nowMs={nowMs}
+              totalRepayable={Number(entry.loan.total_repayable)}
+              amountPaid={Number(entry.loan.amount_paid)}
+            />
+          ))
+        )}
+      </div>
 
       {/* All loans table */}
       <div className="ivh-animate-in ivh-stagger-5">

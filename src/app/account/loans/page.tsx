@@ -4,7 +4,15 @@ import { CreditCard, FileText } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/utils";
+import { isoDate } from "@/lib/loan-schedule";
+import {
+  buildInstalmentView,
+  planInstalmentView,
+  type InstalmentRow,
+  type InstalmentView,
+} from "@/lib/loan-repayment-monitor";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My Loans · Ibom Vendors Hub" };
@@ -42,7 +50,28 @@ interface UserLoanRow {
   agent_name: string | null;
   creditor_name: string | null;
   created_at: string;
+  /** Anchors for computing instalment due dates when no ledger rows exist yet. */
+  repayment_start_date: string | null;
+  disbursed_at: string | null;
+  money_sent_at: string | null;
 }
+
+/** Same wording and colours the officer and admin schedules use. */
+const INSTALMENT_TONE: Record<InstalmentView["status"], "success" | "warning" | "danger" | "info" | "neutral"> = {
+  paid: "success",
+  part_paid: "warning",
+  due_today: "warning",
+  overdue: "danger",
+  upcoming: "neutral",
+};
+
+const INSTALMENT_LABEL: Record<InstalmentView["status"], string> = {
+  paid: "Paid",
+  part_paid: "Part paid",
+  due_today: "Due today",
+  overdue: "Overdue",
+  upcoming: "Upcoming",
+};
 
 export default async function AccountLoansPage() {
   const user = await requireUser(["customer", "vendor", "admin", "super_admin"]);
@@ -55,12 +84,62 @@ export default async function AccountLoansPage() {
             monthly_repayment_amount, coalesce(amount_paid, 0) as amount_paid,
             next_payment_due, repayment_frequency, duration_months,
             loan_type, repayment_plan_type, repayment_schedule,
-            agent_name, creditor_name, created_at
+            agent_name, creditor_name, created_at,
+            repayment_start_date, disbursed_at, money_sent_at
        from loan_applications
       where user_id = $1
       order by created_at desc`,
     [user.id],
   );
+
+  // Instalment ledger rows, restricted to the loans this user owns. The loan
+  // query above is already scoped by user_id, so `any($1::uuid[])` over its ids
+  // cannot reach another borrower's schedule.
+  const today = isoDate(new Date());
+  const nowMs = Date.now();
+  const instalmentRows =
+    loans.length > 0
+      ? await systemDb.query<InstalmentRow>(
+          `select id, loan_application_id, instalment_number, due_date, amount_due,
+                  description, advance_stage, advance_reminder_at,
+                  overdue_stage, overdue_reminder_at, settled_at
+             from loan_instalments
+            where loan_application_id = any($1::uuid[])
+            order by due_date asc, instalment_number asc`,
+          [loans.map((loan) => loan.id)],
+        )
+      : [];
+
+  const rowsByLoan = new Map<string, InstalmentRow[]>();
+  for (const row of instalmentRows) {
+    const bucket = rowsByLoan.get(row.loan_application_id);
+    if (bucket) bucket.push(row);
+    else rowsByLoan.set(row.loan_application_id, [row]);
+  }
+
+  /**
+   * Real due dates and paid positions for one loan. Ledger rows win; when a loan
+   * was disbursed before the ledger existed the plan is computed in memory so
+   * the borrower still sees dates rather than "Month 1".
+   */
+  const viewsForLoan = (loan: UserLoanRow): InstalmentView[] => {
+    const rows = rowsByLoan.get(loan.id) ?? [];
+    if (rows.length > 0) return buildInstalmentView(rows, Number(loan.amount_paid), today);
+    return planInstalmentView(
+      {
+        repayment_schedule: loan.repayment_schedule,
+        repayment_start_date: loan.repayment_start_date,
+        disbursed_at: loan.disbursed_at,
+        money_sent_at: loan.money_sent_at,
+        repayment_frequency: loan.repayment_frequency,
+        duration_months: loan.duration_months,
+        monthly_repayment_amount: loan.monthly_repayment_amount,
+        total_repayable: loan.approved_total_repayable ?? loan.total_repayable,
+        amount_paid: loan.amount_paid,
+      },
+      today,
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -95,16 +174,12 @@ export default async function AccountLoansPage() {
             const amountPaid = Number(loan.amount_paid ?? 0);
             const remaining = Math.max(0, totalRepayable - amountPaid);
             const progress = totalRepayable > 0 ? Math.min((amountPaid / totalRepayable) * 100, 100) : 0;
-            const schedule = Array.isArray(loan.repayment_schedule)
-              ? loan.repayment_schedule
-              : typeof loan.repayment_schedule === "string" && loan.repayment_schedule.trim()
-                ? (JSON.parse(loan.repayment_schedule) as Array<{
-                    installment: number;
-                    due_offset_months: number;
-                    amount: number;
-                    description: string;
-                  }>)
-                : [];
+            // Ledger-backed instalments: real due dates, what has been received
+            // against each one, and a live countdown. This replaces the previous
+            // relative "Month 1 / Month 2" table, which never told the borrower
+            // an actual calendar date to pay by — the thing a reminder email
+            // asks them to act on.
+            const instalments = viewsForLoan(loan);
 
             return (
               <Card key={loan.id} className="overflow-hidden">
@@ -171,11 +246,33 @@ export default async function AccountLoansPage() {
                       <div className="h-2 w-full rounded-full bg-ink-100">
                         <div className="h-2 rounded-full bg-brand-600" style={{ width: `${progress}%` }} />
                       </div>
-                      {loan.next_payment_due && !loan.loan_paid_off ? (
-                        <p className="mt-2 text-xs text-ink-600">
-                          Next payment due: <strong>{formatDate(loan.next_payment_due)}</strong> (
-                          {formatMoney(Number(loan.approved_monthly_payment ?? loan.monthly_repayment_amount ?? 0))} · {loan.repayment_frequency})
-                        </p>
+                      {!loan.loan_paid_off ? (
+                        // The plan's next unpaid instalment is the date the
+                        // borrower is actually being reminded against, so it —
+                        // not the rolling `next_payment_due` — is what gets the
+                        // headline countdown.
+                        (() => {
+                          const next = instalments
+                            .filter((item) => item.status !== "paid")
+                            .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.number - b.number)[0];
+                          if (!next) {
+                            return loan.next_payment_due ? (
+                              <p className="mt-2 text-xs text-ink-600">
+                                Next payment due: <strong>{formatDate(loan.next_payment_due)}</strong>
+                              </p>
+                            ) : null;
+                          }
+                          return (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <p className="text-xs text-ink-600">
+                                Next payment due:{" "}
+                                <strong>{formatDate(next.dueDate)}</strong> (
+                                {formatMoney(next.outstanding > 0 ? next.outstanding : next.amount)})
+                              </p>
+                              <LoanRepaymentCountdown dueDate={next.dueDate} nowMs={nowMs} />
+                            </div>
+                          );
+                        })()
                       ) : null}
                     </div>
                   ) : null}
@@ -187,28 +284,71 @@ export default async function AccountLoansPage() {
                     </div>
                   ) : null}
 
-                  {schedule.length > 0 ? (
-                    <div className="overflow-x-auto rounded-xl border border-ink-100">
-                      <table className="w-full text-left text-xs min-w-[420px]">
-                        <thead>
-                          <tr className="border-b border-ink-100 bg-ink-50">
-                            <th className="px-3 py-2 font-semibold text-ink-500">#</th>
-                            <th className="px-3 py-2 font-semibold text-ink-500">Due</th>
-                            <th className="px-3 py-2 font-semibold text-ink-500">Amount</th>
-                            <th className="px-3 py-2 font-semibold text-ink-500">Description</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-ink-100">
-                          {schedule.map((item) => (
-                            <tr key={item.installment}>
-                              <td className="px-3 py-2">{item.installment}</td>
-                              <td className="px-3 py-2">Month {item.due_offset_months}</td>
-                              <td className="px-3 py-2 font-semibold text-ink-900">{formatMoney(Number(item.amount))}</td>
-                              <td className="px-3 py-2 text-ink-600">{item.description}</td>
+                  {instalments.length > 0 ? (
+                    <div>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">
+                        Your repayment schedule
+                      </p>
+                      <div className="overflow-x-auto rounded-xl border border-ink-100">
+                        <table className="w-full text-left text-xs min-w-[560px]">
+                          <thead>
+                            <tr className="border-b border-ink-100 bg-ink-50">
+                              <th className="px-3 py-2 font-semibold text-ink-500">#</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Plan</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Due date</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Amount</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Received</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Status</th>
+                              <th className="px-3 py-2 font-semibold text-ink-500">Countdown</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-ink-100">
+                            {instalments.map((item) => (
+                              <tr key={item.id ?? `${loan.id}-${item.number}`}>
+                                <td className="px-3 py-2">{item.number}</td>
+                                <td className="px-3 py-2 text-ink-600">
+                                  {item.description || `Instalment ${item.number}`}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-ink-900">
+                                  {formatDate(item.dueDate)}
+                                </td>
+                                <td className="px-3 py-2 font-semibold whitespace-nowrap text-ink-900">
+                                  {formatMoney(item.amount)}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <span className="font-semibold text-brand-700">
+                                    {formatMoney(item.allocated)}
+                                  </span>
+                                  {item.outstanding > 0 ? (
+                                    <span className="ml-1 text-ink-400">
+                                      ({formatMoney(item.outstanding)} left)
+                                    </span>
+                                  ) : null}
+                                </td>
+                                <td className="px-3 py-2">
+                                  <Badge tone={INSTALMENT_TONE[item.status]}>
+                                    {INSTALMENT_LABEL[item.status]}
+                                  </Badge>
+                                </td>
+                                <td className="px-3 py-2">
+                                  <LoanRepaymentCountdown
+                                    dueDate={item.dueDate}
+                                    nowMs={nowMs}
+                                    paid={item.status === "paid"}
+                                  />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="mt-2 text-xs text-ink-500">
+                        Each instalment is due on or before its date above. We email you before it
+                        falls due and again if it passes unpaid.{" "}
+                        <Link href="/account/repay-loan" className="font-semibold text-brand-700 hover:underline">
+                          Make a repayment
+                        </Link>
+                      </p>
                     </div>
                   ) : null}
                 </div>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Clock, CreditCard } from "lucide-react";
 import { formatMoney, formatDate } from "@/lib/utils";
+import { daysBetween, isoDate } from "@/lib/loan-schedule";
+import { LoanRepaymentCountdown } from "@/components/loan-repayment-countdown";
 
 interface LoanRepaymentCardProps {
   loan: {
@@ -28,14 +30,18 @@ export function LoanRepaymentCard({ loan }: LoanRepaymentCardProps) {
   const remainingBalance = Math.max(0, totalRepayable - amountPaid);
   const progress = totalRepayable > 0 ? (amountPaid / totalRepayable) * 100 : 0;
 
-  let daysRemaining: number | null = null;
-  if (loan.next_payment_due) {
-    const dueMs = new Date(loan.next_payment_due).getTime();
-    if (!Number.isNaN(dueMs)) {
-      daysRemaining = Math.ceil((dueMs - Date.now()) / 86_400_000);
-    }
-  }
+  // Whole calendar days, not a rounded millisecond difference. The previous
+  // version ceiling-divided the raw gap between the due instant and the current
+  // one, which read a `date` column as UTC midnight and then subtracted a live
+  // timestamp: at 09:00 on 1 December it reported 30 days remaining for a
+  // payment due 30 December when 29 whole days were left, and it flipped to
+  // "overdue" part-way through the due date itself. `daysBetween` measures
+  // calendar days in UTC and treats the due date as payable to the end of that
+  // day, matching the instalment ledger and the reminder job.
+  const today = isoDate(new Date());
+  const daysRemaining = loan.next_payment_due ? daysBetween(today, loan.next_payment_due) : null;
   const isOverdue = daysRemaining !== null && daysRemaining < 0 && !loan.loan_paid_off;
+  const nowMs = Date.now();
 
   return (
     <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
@@ -111,9 +117,14 @@ export function LoanRepaymentCard({ loan }: LoanRepaymentCardProps) {
                   : `Installment: ${formatMoney(Number(loan.monthly_repayment_amount ?? 0))} / ${loan.repayment_frequency}`}
               </span>
             </div>
-            <Link href="/account/repay-loan" className="btn-primary btn-sm">
-              Make a repayment
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {loan.next_payment_due ? (
+                <LoanRepaymentCountdown dueDate={loan.next_payment_due} nowMs={nowMs} />
+              ) : null}
+              <Link href="/account/repay-loan" className="btn-primary btn-sm">
+                Make a repayment
+              </Link>
+            </div>
           </div>
         </div>
       ) : loan.loan_paid_off ? (

@@ -3,6 +3,11 @@ import { unstable_cache } from "next/cache";
 import { systemDb } from "@/lib/db";
 import type { PlatformSettings } from "@/lib/types";
 import { appUrl, rootDomain } from "@/lib/domains";
+import {
+  DEFAULT_ADVANCE_REMINDER_DAYS,
+  DEFAULT_OVERDUE_REMINDER_DAYS,
+  normaliseReminderDays,
+} from "@/lib/loan-schedule";
 import { DEFAULT_PRIVACY_POLICY, DEFAULT_TERMS_OF_SERVICE } from "@/lib/legal-defaults";
 
 const DEFAULTS: PlatformSettings = {
@@ -29,6 +34,9 @@ const DEFAULTS: PlatformSettings = {
   google_signin_enabled: true,
   email_from: null,
   expiry_reminder_days: [7, 3, 1],
+  loan_advance_reminder_days: DEFAULT_ADVANCE_REMINDER_DAYS,
+  loan_overdue_reminder_days: DEFAULT_OVERDUE_REMINDER_DAYS,
+  loan_reminders_enabled: true,
   terms_markdown: DEFAULT_TERMS_OF_SERVICE,
   privacy_markdown: DEFAULT_PRIVACY_POLICY,
   social: {},
@@ -54,6 +62,21 @@ async function loadSettings(): Promise<PlatformSettings> {
           : DEFAULT_PRIVACY_POLICY,
       commission_rate: Number(row.commission_rate),
       expiry_reminder_days: row.expiry_reminder_days?.length ? row.expiry_reminder_days : [7, 3, 1],
+      // Normalised on read so the reminder job and the settings form always see
+      // clean, positive, de-duplicated, ascending tiers — even if an
+      // administrator saved "7, 3, 3, -1", or the row predates migration 0046
+      // and the column is absent.
+      loan_advance_reminder_days: normaliseReminderDays(
+        row.loan_advance_reminder_days,
+        DEFAULT_ADVANCE_REMINDER_DAYS,
+      ),
+      loan_overdue_reminder_days: normaliseReminderDays(
+        row.loan_overdue_reminder_days,
+        DEFAULT_OVERDUE_REMINDER_DAYS,
+      ),
+      // Absent column reads as enabled: the feature was asked for, and a
+      // migration that has not yet run must not silently switch it off.
+      loan_reminders_enabled: row.loan_reminders_enabled !== false,
       social: row.social ?? {},
     };
   } catch {

@@ -1,0 +1,35 @@
+# Blocks any pull request, and any push to main, that would break loan repayment
+# monitoring: rescheduling instalments with overflowing month arithmetic,
+# allocating a payment to the wrong instalment, sending a reminder tier twice,
+# mailing an officer who is also an admin twice, letting an officer load the
+# whole book instead of their own, or replacing the countdown's no-JavaScript
+# fallback with a clock that renders empty until hydration.
+#
+# The same check also gates `npm run build` and `vercel-build`, so no production
+# artifact (Vercel or Docker) can be produced without it. This workflow exists to
+# report that at pull-request time instead of at deploy time.
+#
+# Filesystem-only: no database, no server, no network. The end-to-end lifecycle
+# is covered separately by `npm run test:loans`, which needs PGlite running.
+name: Loan repayment guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  loan-repayments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Assert instalments, reminder staging and countdowns still behave
+        run: npm run test:loan-repayments

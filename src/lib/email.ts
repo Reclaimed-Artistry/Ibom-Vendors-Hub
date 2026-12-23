@@ -39,6 +39,21 @@ export interface EmailData {
   quoteAmount?: number | string;
   message?: string;
   subject?: string;
+  /** Pre-rendered heading, for templates whose caller knows the situation best. */
+  heading?: string;
+  /**
+   * Flags the overdue wording of a template that also serves an advance notice.
+   *
+   * A pre-rendered `rows` table is deliberately NOT declared here: callers build
+   * theirs with `.map()` and get `string[][]`, which is not assignable to the
+   * `[string, string][]` the layout wants, so the loan and approval templates
+   * narrow it with an inline cast instead. Declaring the tuple type here would
+   * force that cast onto every existing call site.
+   */
+  overdue?: boolean;
+  /** Loan reminder staff copy: who the reminder is about. */
+  borrowerName?: string;
+  borrowerPhone?: string;
   [key: string]: unknown;
 }
 
@@ -572,6 +587,45 @@ function template(name: string, data: EmailData): RenderedEmail {
           ["Remaining balance", String(data.remainingBalance ?? "")],
         ],
         cta: { label: "View my loan", href: url("/account/loans") },
+      };
+
+    // Sent by the daily reminder job in src/lib/loan-repayment-monitor.ts, once
+    // per configured tier per instalment. The same template carries both the
+    // advance reminder and the overdue escalation so the borrower sees one
+    // consistent design; `data.overdue` only changes the wording and the CTA.
+    case "loan_instalment_reminder":
+      return {
+        subject: data.subject ?? "Your loan repayment schedule · Ibom Vendors Hub",
+        heading: data.heading ?? (data.overdue ? "Loan instalment overdue" : "Loan payment coming due"),
+        intro:
+          data.message ??
+          `Hi ${data.name ?? "there"}, this is a reminder about your next scheduled loan repayment.`,
+        rows: (data.rows as Array<[string, string]>) ?? undefined,
+        cta: {
+          label: data.overdue ? "Pay the outstanding amount" : "Make a repayment",
+          href: data.link ?? url("/account/repay-loan"),
+        },
+        footnote: data.overdue
+          ? "Repayments are due on or before each scheduled date under clause 6 of the Loan Terms & Conditions, and an instalment left unpaid past its due date is a default under clause 7. If you have already paid this instalment, this reminder may have crossed with your payment — reply to this email or contact support and we will reconcile it against your balance."
+          : "Paying on or before the due date keeps your loan in good standing. Your full instalment-by-instalment schedule is in My Account → My Loans. If you have already paid this instalment, reply to this email and we will reconcile it.",
+      };
+
+    // Officer and super-admin copy of the same reminder. Sent only to staff the
+    // in-app notification will not already have emailed — notify() mirrors to
+    // mail for admin and super_admin roles, so the monitor suppresses this for
+    // those recipients rather than mailing them twice.
+    case "loan_instalment_reminder_staff":
+      return {
+        subject: data.subject ?? "Loan repayment reminder issued · Ibom Vendors Hub",
+        heading: data.heading ?? (data.overdue ? "Loan instalment overdue" : "Loan payment coming due"),
+        intro: data.message ?? "A loan repayment reminder has been issued.",
+        rows: [
+          ["Borrower", String(data.borrowerName ?? data.name ?? "")],
+          ["Borrower phone", String(data.borrowerPhone ?? "")],
+          ...((data.rows as Array<[string, string]>) ?? []),
+        ],
+        cta: { label: "Open loan dashboard", href: data.link ?? url("/admin/loans") },
+        footnote: "The borrower has been sent the same reminder by email and in-app notification. No further action is needed unless the instalment stays unpaid.",
       };
 
     default:

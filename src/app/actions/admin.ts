@@ -9,6 +9,11 @@ import { notify } from "@/lib/notifications";
 import { retryFailedEmails, sendEmail } from "@/lib/email";
 import { emailFrom, getSettings, mailProvider, url } from "@/lib/settings";
 import {
+  DEFAULT_ADVANCE_REMINDER_DAYS,
+  DEFAULT_OVERDUE_REMINDER_DAYS,
+  normaliseReminderDays,
+} from "@/lib/loan-schedule";
+import {
   approveStore,
   checkSubdomain,
   deleteProductCompletely,
@@ -631,7 +636,9 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
            platform_name=$1, tagline=$2, support_email=$3, support_phone=$4, main_domain=$5,
            commission_rate=$6, default_trial_days=$7, grace_period_days=$8,
            require_vendor_approval=$9, payments_enabled=$10, sandbox_payments=$11,
-           maintenance_mode=$12, email_from=$13, updated_at=now()
+           maintenance_mode=$12, email_from=$13,
+           loan_advance_reminder_days=$14, loan_overdue_reminder_days=$15,
+           loan_reminders_enabled=$16, updated_at=now()
          where id = 1`,
         [
           str("platformName") || "Ibom Vendors Hub",
@@ -647,6 +654,12 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
           formData.get("sandboxPayments") === "on",
           formData.get("maintenanceMode") === "on",
           str("emailFrom") || null,
+          // Normalised on the way in as well as on the way out, so a typo such as
+          // "7, 3, three, -1" is stored as clean positive days rather than
+          // reaching the reminder job as something it has to defend against.
+          normaliseReminderDays(str("loanAdvanceReminderDays"), DEFAULT_ADVANCE_REMINDER_DAYS),
+          normaliseReminderDays(str("loanOverdueReminderDays"), DEFAULT_OVERDUE_REMINDER_DAYS),
+          formData.get("loanRemindersEnabled") === "on",
         ],
       );
       await logActivity(
