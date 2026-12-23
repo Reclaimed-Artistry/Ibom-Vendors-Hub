@@ -149,6 +149,11 @@ export default async function AgentLoansPage() {
         <PageHeader
           title="My Loans"
           description={`Loan applications assigned to you (${agentEmail}). Review and assess loans from your dashboard.`}
+          actions={
+            <Link href="/agent/loan-repayments" className="btn-secondary">
+              Repayment receipts
+            </Link>
+          }
         />
         <p className="mt-1 text-xs text-ink-500">
           Signed in as <strong>{user.fullName}</strong> · {agentEmail}

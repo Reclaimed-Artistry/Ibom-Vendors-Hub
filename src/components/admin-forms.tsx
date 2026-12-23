@@ -337,6 +337,10 @@ export interface PlatformSettingsValues {
   /** Comma-separated days after an instalment due date, e.g. "1, 7, 14, 30". */
   loanOverdueReminderDays: string;
   loanRemindersEnabled: boolean;
+  /** Bank a borrower transfers loan repayments into. */
+  loanRepaymentBankName: string;
+  loanRepaymentAccountName: string;
+  loanRepaymentAccountNumber: string;
 }
 
 export function PlatformSettingsForm({ values }: { values: PlatformSettingsValues }) {
@@ -372,6 +376,50 @@ export function PlatformSettingsForm({ values }: { values: PlatformSettingsValue
         <Field label="Email from address" htmlFor="emailFrom">
           <input id="emailFrom" name="emailFrom" className="input" defaultValue={values.emailFrom} />
         </Field>
+      </div>
+      <div className="space-y-3 rounded-xl border border-ink-100 p-3">
+        <div>
+          <p className="text-sm font-semibold text-ink-900">Loan repayment bank account</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Shown to borrowers on their repayment page as the account to transfer an instalment
+            into, and snapshotted onto each payment session so changing it later never rewrites the
+            account a borrower was already told to use.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Bank name" htmlFor="loanRepaymentBankName">
+            <input
+              id="loanRepaymentBankName"
+              name="loanRepaymentBankName"
+              className="input"
+              defaultValue={values.loanRepaymentBankName}
+              placeholder="Moniepoint MFB"
+            />
+          </Field>
+          <Field label="Account name" htmlFor="loanRepaymentAccountName">
+            <input
+              id="loanRepaymentAccountName"
+              name="loanRepaymentAccountName"
+              className="input"
+              defaultValue={values.loanRepaymentAccountName}
+              placeholder="QUINTESSENCE ICT HUB"
+            />
+          </Field>
+          <Field label="Account number" htmlFor="loanRepaymentAccountNumber">
+            <input
+              id="loanRepaymentAccountNumber"
+              name="loanRepaymentAccountNumber"
+              inputMode="numeric"
+              className="input font-mono"
+              defaultValue={values.loanRepaymentAccountNumber}
+              placeholder="6766420602"
+            />
+          </Field>
+        </div>
+        <p className="text-xs text-ink-400">
+          Digits only, no spaces or dashes. A wrong account number here sends real repayments to the
+          wrong place, so check it against the bank app before saving.
+        </p>
       </div>
       <div className="grid gap-2 rounded-xl border border-ink-100 p-3 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="requireApproval" defaultChecked={values.requireApproval} className="size-4 rounded border-ink-300" /> Require vendor approval</label>

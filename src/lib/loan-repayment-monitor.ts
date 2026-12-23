@@ -1,6 +1,7 @@
 import { systemDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { notify } from "@/lib/notifications";
+import { alertLoanStaff } from "@/lib/loan-staff-alerts";
 import { getSettings, url } from "@/lib/settings";
 import { formatDate, formatMoney } from "@/lib/utils";
 import {
@@ -244,6 +245,40 @@ export function planInstalmentView(
   }));
 }
 
+/**
+ * Settle the instalments a payment just covered, without waiting for the daily
+ * reminder job.
+ *
+ * Called the moment a repayment is credited — whether it arrived through Monify
+ * or a confirmed bank transfer — so the borrower's own page and the staff
+ * dashboards show the schedule as paid straight away instead of up to 24 hours
+ * later.
+ *
+ * A payoff closes every remaining instalment, including ones the paid figure
+ * does not fully cover: the loan is written off, and leaving a row open would
+ * keep the countdowns and the reminder job pointing at a debt the platform has
+ * already declared settled. A part payment settles only what the allocation
+ * actually covers, oldest due date first, so an instalment can never be marked
+ * paid on money that has not arrived.
+ */
+export async function settleLoanInstalments(loanId: string, paidOff: boolean): Promise<number> {
+  if (paidOff) {
+    return systemDb.execute(
+      `update loan_instalments set settled_at = now(), updated_at = now()
+        where loan_application_id = $1 and settled_at is null`,
+      [loanId],
+    );
+  }
+  const loan = await systemDb.maybeOne<{ amount_paid: number }>(
+    `select coalesce(amount_paid, 0) as amount_paid from loan_applications where id = $1`,
+    [loanId],
+  );
+  if (!loan) return 0;
+  const rows = await loadInstalmentRows(loanId);
+  if (rows.length === 0) return 0;
+  return settlePaidInstalments(buildInstalmentView(rows, Number(loan.amount_paid), isoDate(new Date())));
+}
+
 /** Close out instalments the borrower has now paid in full. */
 async function settlePaidInstalments(views: InstalmentView[]): Promise<number> {
   let settled = 0;
@@ -412,7 +447,6 @@ async function deliverReminder(
   const { loan, view, kind, stage } = context;
   const stageKey = `${kind}:${view.id ?? `${loan.id}-${view.number}`}:stage${stage}`;
   const borrowerLink = url("/account/repay-loan");
-  const officerLink = url("/agent/loans");
 
   const emailRows: Array<[string, string]> = [
     ["Instalment", `${view.number} — ${view.description || "scheduled payment"}`],
@@ -456,105 +490,30 @@ async function deliverReminder(
     summary.borrowerEmails += 1;
   }
 
-  // 2) Assigned loan officer.
-  const officerEmail = (loan.agent_assigned ?? "").trim().toLowerCase();
-  if (officerEmail) {
-    const officer = await systemDb.maybeOne<{ id: string; email: string; role: string }>(
-      `select id, email, role from users where lower(email) = $1 and status = 'active' limit 1`,
-      [officerEmail],
-    );
-    if (officer && !notifiedUserIds.has(officer.id)) {
-      await notify({
-        userId: officer.id,
-        type: kind === "advance" ? "loan_instalment_due" : "loan_instalment_overdue",
-        title: `${context.notificationTitle} — ${loan.borrower_name}`,
-        body: context.staffMessage,
-        actionUrl: "/agent/loans",
-        dedupeKey: `loan-reminder:${stageKey}:officer:${officer.id}`,
-      });
-      notifiedUserIds.add(officer.id);
-      summary.officerNotifications += 1;
-      // notify() mirrors to email only for admin/super_admin recipients.
-      if (!["admin", "super_admin"].includes(officer.role)) {
-        await sendEmail({
-          to: officer.email,
-          template: "loan_instalment_reminder_staff",
-          dedupeKey: `loan-reminder:${stageKey}:officer-email:${officer.id}`,
-          data: {
-            name: loan.agent_name || officer.email,
-            subject: `${context.notificationTitle} — ${loan.borrower_name}`,
-            heading: context.heading,
-            message: context.staffMessage,
-            overdue: kind === "overdue",
-            borrowerName: loan.borrower_name,
-            borrowerPhone: loan.borrower_phone ?? "",
-            rows: emailRows,
-            link: officerLink,
-          },
-        });
-      }
-    } else if (!officer) {
-      // An officer listed in LOAN_AGENTS without a user row still gets mail;
-      // there is no panel to notify.
-      await sendEmail({
-        to: officerEmail,
-        template: "loan_instalment_reminder_staff",
-        dedupeKey: `loan-reminder:${stageKey}:officer-email:unregistered`,
-        data: {
-          name: loan.agent_name || officerEmail,
-          subject: `${context.notificationTitle} — ${loan.borrower_name}`,
-          heading: context.heading,
-          message: context.staffMessage,
-          overdue: kind === "overdue",
-          borrowerName: loan.borrower_name,
-          borrowerPhone: loan.borrower_phone ?? "",
-          rows: emailRows,
-          link: officerLink,
-        },
-      });
-    }
-  }
-
-  // 3) Super admins. Deliberately super_admin only, not every admin: the
-  //    assigned officer is frequently an admin and already received theirs.
+  // 2) The assigned officer and the super admins.
   //
-  //    Staff who hold an admin or super_admin role reach their inbox through
-  //    notify()'s own mirror rather than the richer `loan_instalment_reminder_staff`
-  //    template, so their mail is the generic admin copy. That is deliberate, and
-  //    worth spelling out because it looks like an oversight:
-  //
-  //      - The mirrored body is `context.staffMessage`, which already names the
-  //        borrower, the instalment, the amount, the due date, how many days late
-  //        it is and what is outstanding. No figure is lost.
-  //      - Sending the rich template as well would mean two emails per reminder
-  //        to the same person.
-  //      - Suppressing the mirror is not possible anyway: notify() has no opt-out,
-  //        and `recoverAdminNotificationEmails()` re-sends a generic copy for any
-  //        admin notification in the last 7 days that has no matching email log.
-  //        A suppression flag there would be undone by that drain on the next run.
-  //
-  //    The rich template is still load-bearing: it is what an assigned officer
-  //    without an admin role receives, and what an officer listed in LOAN_AGENTS
-  //    with no user row at all receives (there is no panel to notify, so email is
-  //    their only channel).
-  const superAdmins = await systemDb.query<{ id: string; email: string }>(
-    `select id, email from users where role = 'super_admin' and status = 'active'`,
-  );
-  for (const admin of superAdmins) {
-    if (notifiedUserIds.has(admin.id)) continue;
-    await notify({
-      userId: admin.id,
-      type: kind === "advance" ? "loan_instalment_due" : "loan_instalment_overdue",
-      title: `${context.notificationTitle} — ${loan.borrower_name}`,
-      body: context.staffMessage,
-      // notify() turns this path into an absolute link for the email copy.
-      actionUrl: "/admin/loans",
-      // notify() appends the admin copy recipients and mirrors to email.
-      dedupeKey: `loan-reminder:${stageKey}:admin:${admin.id}`,
-    });
-    notifiedUserIds.add(admin.id);
-    summary.adminNotifications += 1;
-  }
+  //    The recipient rules — an officer with no user row still has to be mailed,
+  //    an officer who holds an admin role must not be emailed twice because
+  //    notify() already mirrors to them, one person is never told twice, and the
+  //    fan-out targets super_admin rather than every admin — live in
+  //    alertLoanStaff, so an instalment reminder and a borrower's uploaded
+  //    repayment receipt reach exactly the same people in exactly the same way.
+  const staff = await alertLoanStaff({
+    loan,
+    type: kind === "advance" ? "loan_instalment_due" : "loan_instalment_overdue",
+    title: context.notificationTitle,
+    body: context.staffMessage,
+    heading: context.heading,
+    overdue: kind === "overdue",
+    rows: emailRows,
+    emailTemplate: "loan_instalment_reminder_staff",
+    officerPath: "/agent/loans",
+    adminPath: "/admin/loans",
+    dedupeKey: `loan-reminder:${stageKey}`,
+    notifiedUserIds,
+  });
+  summary.officerNotifications += staff.officerNotifications;
+  summary.adminNotifications += staff.adminNotifications;
 }
 
 /**

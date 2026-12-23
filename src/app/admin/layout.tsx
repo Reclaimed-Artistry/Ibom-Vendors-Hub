@@ -38,11 +38,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const [pending, unread] = await Promise.all([
-    systemDb.maybeOne<{ pending: number; requests: number; messages: number; pending_loans: number }>(
+    systemDb.maybeOne<{ pending: number; requests: number; messages: number; pending_loans: number; repayment_reviews: number }>(
       `select (select count(*)::int from stores where status = 'pending') as pending,
               (select count(*)::int from subdomain_change_requests where status = 'pending') as requests,
               (select count(*)::int from customer_messages where status in ('new','open')) as messages,
-              (select count(*)::int from loan_applications where assessment_status = 'pending') as pending_loans`,
+              (select count(*)::int from loan_applications where assessment_status = 'pending') as pending_loans,
+              /**
+               * Bank-transfer receipts waiting to be confirmed. Scoped to the
+               * loans this signed-in person may act on: a super administrator
+               * sees every loan, anyone else only the ones naming them as the
+               * assigned officer.
+               */
+              (select count(*)::int
+                 from loan_repayments r
+                 join loan_applications l on l.id = r.loan_application_id
+                where r.method = 'bank_transfer' and r.status = 'awaiting_approval'
+                  and ($1::boolean or lower(coalesce(l.agent_assigned, '')) = lower($2))) as repayment_reviews`,
+      [user.role === "super_admin", user.email],
     ),
     systemDb.maybeOne<{ count: number }>(`select count(*)::int as count from notifications where user_id = $1 and read_at is null`, [user.id]),
   ]);
@@ -73,6 +85,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             label: "Loan Overview",
             icon: "audit" as const,
           },
+          {
+            href: "/admin/loan-repayments",
+            label: "Repayment Receipts",
+            icon: "audit" as const,
+            badge: pending?.repayment_reviews || undefined,
+          },
         ]
       : isLoanAgent
         ? [
@@ -80,6 +98,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               href: "/agent/loans",
               label: "My Loans",
               icon: "audit" as const,
+            },
+            {
+              href: "/agent/loan-repayments",
+              label: "Repayment Receipts",
+              icon: "audit" as const,
+              badge: pending?.repayment_reviews || undefined,
             },
           ]
         : []),

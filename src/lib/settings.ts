@@ -10,6 +10,24 @@ import {
 } from "@/lib/loan-schedule";
 import { DEFAULT_PRIVACY_POLICY, DEFAULT_TERMS_OF_SERVICE } from "@/lib/legal-defaults";
 
+/**
+ * The platform's loan repayment account, as it ships.
+ *
+ * These are the fallbacks only: the live values come from `platform_settings`
+ * and are editable in Admin → Settings. Migration 0047 seeds the same three
+ * strings as column defaults, and `scripts/test-loan-repayments.ts` asserts the
+ * two agree, so the code and the database cannot drift apart.
+ */
+export const DEFAULT_LOAN_REPAYMENT_BANK_NAME = "Moniepoint MFB";
+export const DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME = "QUINTESSENCE ICT HUB";
+export const DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER = "6766420602";
+
+/** Trim a settings string, falling back when it is empty or the column is absent. */
+function orDefault(value: unknown, fallback: string): string {
+  const text = String(value ?? "").trim();
+  return text.length > 0 ? text : fallback;
+}
+
 const DEFAULTS: PlatformSettings = {
   id: 1,
   platform_name: "Ibom Vendors Hub",
@@ -37,6 +55,9 @@ const DEFAULTS: PlatformSettings = {
   loan_advance_reminder_days: DEFAULT_ADVANCE_REMINDER_DAYS,
   loan_overdue_reminder_days: DEFAULT_OVERDUE_REMINDER_DAYS,
   loan_reminders_enabled: true,
+  loan_repayment_bank_name: DEFAULT_LOAN_REPAYMENT_BANK_NAME,
+  loan_repayment_account_name: DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME,
+  loan_repayment_account_number: DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
   terms_markdown: DEFAULT_TERMS_OF_SERVICE,
   privacy_markdown: DEFAULT_PRIVACY_POLICY,
   social: {},
@@ -77,6 +98,16 @@ async function loadSettings(): Promise<PlatformSettings> {
       // Absent column reads as enabled: the feature was asked for, and a
       // migration that has not yet run must not silently switch it off.
       loan_reminders_enabled: row.loan_reminders_enabled !== false,
+      // A blank account would render a payment screen the borrower cannot act
+      // on, so each of the three falls back to the shipped default rather than
+      // to an empty string. The account number is reduced to digits because it
+      // is copied into a bank app, where one stray space is a failed transfer.
+      loan_repayment_bank_name: orDefault(row.loan_repayment_bank_name, DEFAULT_LOAN_REPAYMENT_BANK_NAME),
+      loan_repayment_account_name: orDefault(row.loan_repayment_account_name, DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME),
+      loan_repayment_account_number: orDefault(
+        String(row.loan_repayment_account_number ?? "").replace(/\D/g, ""),
+        DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
+      ),
       social: row.social ?? {},
     };
   } catch {

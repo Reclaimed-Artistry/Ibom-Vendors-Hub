@@ -162,9 +162,14 @@ export default async function AdminLoansOverviewPage({
         title="Loan Overview"
         description={`Platform-wide loan statistics for ${user.email}.`}
         actions={
-          <Link href="/admin/loan-assessments" className="btn-secondary">
-            <ArrowRight className="ml-1 size-4" /> Review assessments
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/loan-repayments" className="btn-secondary">
+              Repayment receipts
+            </Link>
+            <Link href="/admin/loan-assessments" className="btn-secondary">
+              <ArrowRight className="ml-1 size-4" /> Review assessments
+            </Link>
+          </div>
         }
       />
 

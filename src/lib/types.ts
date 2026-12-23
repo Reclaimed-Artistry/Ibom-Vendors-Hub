@@ -57,6 +57,15 @@ export interface PlatformSettings {
   loan_overdue_reminder_days: number[];
   /** Master switch for automated loan repayment reminders. */
   loan_reminders_enabled: boolean;
+  /**
+   * The platform's own account for loan repayments by bank transfer, shown to
+   * the borrower on the payment screen and snapshotted onto each payment
+   * session. Editable in Admin → Settings so a changed account number does not
+   * need a deploy.
+   */
+  loan_repayment_bank_name: string;
+  loan_repayment_account_name: string;
+  loan_repayment_account_number: string;
   terms_markdown: string | null;
   privacy_markdown: string | null;
   social: Record<string, string>;

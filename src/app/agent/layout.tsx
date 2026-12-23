@@ -30,6 +30,19 @@ export default async function AgentLayout({ children }: { children: React.ReactN
     [user.email],
   );
 
+  /**
+   * Bank-transfer receipts this officer has to confirm. Scoped by the loan's own
+   * `agent_assigned` so the badge can never count someone else's repayments.
+   */
+  const repaymentRow = await systemDb.maybeOne<{ awaiting: number }>(
+    `select count(*)::int as awaiting
+       from loan_repayments r
+       join loan_applications l on l.id = r.loan_application_id
+      where r.method = 'bank_transfer' and r.status = 'awaiting_approval'
+        and lower(coalesce(l.agent_assigned, '')) = lower($1)`,
+    [user.email],
+  );
+
   const nav: DashboardNavItem[] = [
     { href: "/agent/loans", label: "My Loans", icon: "audit" },
     {
@@ -37,6 +50,12 @@ export default async function AgentLayout({ children }: { children: React.ReactN
       label: "Assessments",
       icon: "audit",
       badge: pendingRow?.pending || undefined,
+    },
+    {
+      href: "/agent/loan-repayments",
+      label: "Repayment Receipts",
+      icon: "audit",
+      badge: repaymentRow?.awaiting || undefined,
     },
     { href: "/agent/agents", label: "All Agents", icon: "customers" },
   ];
