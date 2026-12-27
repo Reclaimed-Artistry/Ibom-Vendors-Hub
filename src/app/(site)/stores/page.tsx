@@ -83,7 +83,7 @@ export default async function StoresPage({
                     <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
                     <p className="flex min-w-0 items-center gap-1 text-xs text-ink-400"><MapPin className="size-3 shrink-0" /> <span className="truncate">{store.city}, {store.state}</span></p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-600"><Star className="size-3 fill-current" /> {store.rating_avg || "New"}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-700"><Star className="size-3 fill-current" /> {store.rating_avg || "New"}</span>
                 </div>
                 <p className="mt-3 h-12 shrink-0 line-clamp-2 text-sm leading-6 text-ink-500">{store.tagline ?? truncate(store.description, 100)}</p>
                 <div className="mt-auto flex min-w-0 items-center gap-2 pt-3 text-[11px] [&>span:first-child]:max-w-[55%] [&>span:first-child]:truncate">

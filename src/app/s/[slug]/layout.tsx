@@ -90,7 +90,7 @@ export default async function StorefrontLayout({
       </header>
       <ChristmasBanner variant="storefront" storeName={store.name} storeHref={`${base}/products`} />
       <CustomerAnnouncements storeId={store.id} />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
       <footer className="border-t border-ink-100 bg-white py-8">
         <div className="container-page flex flex-col items-center justify-between gap-3 text-xs text-ink-400 sm:flex-row">
           <p className="flex min-w-0 max-w-full items-start justify-center gap-1.5 text-center leading-5 sm:justify-start sm:text-left">

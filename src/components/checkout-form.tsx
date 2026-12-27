@@ -464,6 +464,38 @@ export function CheckoutForm({
             </label> : null}
           </fieldset>
 
+          <label className="flex items-start gap-3 rounded-xl border border-ink-200 p-3 text-sm leading-6 text-ink-600">
+            <input
+              type="checkbox"
+              name="acceptOrderTerms"
+              className="mt-1 size-4 shrink-0"
+              required
+              aria-describedby="accept-order-terms-note"
+              aria-invalid={state?.fieldErrors?.acceptOrderTerms ? true : undefined}
+            />
+            <span>
+              I accept the{" "}
+              <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-800 underline">
+                Terms of Service
+              </Link>{" "}
+              and the{" "}
+              <Link href="/refunds" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-800 underline">
+                Refund and Cancellation Policy
+              </Link>
+              .
+              <span id="accept-order-terms-note" className="mt-1 block text-xs leading-5 text-ink-500">
+                The vendor you are buying from is the seller and is responsible for fulfilling this
+                order and for any refund. Perishable food and anything made to your measurements
+                cannot be returned once accepted in good condition — see the refund policy before you
+                order. Your name, phone number and delivery address are shared with the vendor so
+                they can fulfil it.
+              </span>
+            </span>
+          </label>
+          {state?.fieldErrors?.acceptOrderTerms ? (
+            <p className="error-text">{state.fieldErrors.acceptOrderTerms}</p>
+          ) : null}
+
           <SubmitButton className="w-full" disabled={!ratesReady} pendingLabel="Placing order…">
             <Lock className="size-4" />
             {paymentMethod === "pay_on_delivery" ? "Place order — pay on delivery" : `Pay ${formatMoney(total)}`}

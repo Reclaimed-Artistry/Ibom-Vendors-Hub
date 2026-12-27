@@ -1,0 +1,38 @@
+# Blocks any pull request, and any push to main, that would undo a legal or
+# accessibility fix: lightening a text colour below WCAG AA, dropping the skip
+# link, unmounting the cookie banner, letting /api/visit store an untruncated IP
+# address without consent, extending the retention window without updating the
+# published policy, making one of the fifteen optional sensitive loan fields
+# compulsory again, removing the 18+ age check, or describing the loan as a
+# reducing-balance product when the platform charges a flat 10% per month.
+#
+# These are the failures a type checker cannot see and a reviewer will not
+# notice, because every one of them still renders a working page.
+#
+# The same check also gates `npm run build` and `vercel-build`, so no production
+# artifact can be produced without it. This workflow exists to report that at
+# pull-request time instead of at deploy time.
+name: Compliance guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      # Filesystem only: no database, no server, no network. It must pass on a
+      # bare runner, which is what makes it safe in vercel-build too.
+      - name: Assert contrast, consent, retention, age checks and loan pricing disclosure
+        run: npm run test:compliance

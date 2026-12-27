@@ -352,7 +352,7 @@ export function CartDrawer({ base = "" }: { base?: string }) {
                   <button
                     type="button"
                     onClick={() => remove(index)}
-                    className="-mr-1 grid size-7 shrink-0 place-items-center self-start rounded-full text-ink-300 transition hover:bg-red-50 hover:text-red-600"
+                    className="-mr-1 grid size-7 shrink-0 place-items-center self-start rounded-full text-ink-400 transition hover:bg-red-50 hover:text-red-600"
                     aria-label={`Remove ${item.name}`}
                   >
                     <Trash2 className="size-4" />

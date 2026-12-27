@@ -325,7 +325,7 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
     slug: "msme-business-loan-readiness-akwa-ibom",
     title: "Preparing Your Business for Working-Capital Loans in Akwa Ibom",
     summary:
-      "Learn how Pure Loans and Financial Leases work, how 10% monthly reducing-balance interest is calculated with concrete Naira examples, and what loan officers verify during physical inspections.",
+      "Learn how Pure Loans and Financial Leases work, how the flat 10% monthly interest charge is calculated with concrete Naira examples, what the annual percentage rate really comes to, and what loan officers verify during physical inspections.",
     category: "Business Finance",
     readingTime: "7 min read",
     publishedAt: "2026-11-12",
@@ -333,7 +333,7 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
     audience: "SME owners, traders & artisans",
     keyTakeaways: [
       "Borrow only what your monthly cash flow can comfortably service after restocking or equipment costs.",
-      "Under a reducing-balance schedule, monthly interest shrinks as you pay down principal each period.",
+      "Ibom Vendors Hub charges flat interest on the original principal, so your monthly interest stays the same for the whole term \u2014 it does not shrink as you repay.",
       "Prepare two reachable guarantors (sureties), valid ID, and active business premises before applying.",
     ],
     sections: [
@@ -346,15 +346,18 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
         ],
       },
       {
-        id: "reducing-balance-explained",
-        heading: "How 10% monthly reducing-balance interest works in practice",
+        id: "flat-rate-interest-explained",
+        heading: "How the flat 10% monthly interest charge actually works",
         paragraphs: [
-          "On a reducing-balance schedule, fixed principal instalments reduce the remaining loan balance each month, so the 10% monthly interest charge applies only to what remains unpaid rather than staying locked on the original principal forever.",
-          "For example, on an approved ₦100,000 facility over 4 months: equal principal repayment is ₦25,000 per month. Month 1 interest on ₦100,000 is ₦10,000 (total ₦35,000); Month 2 interest on the remaining ₦75,000 balance is ₦7,500 (total ₦32,500); Month 3 interest on ₦50,000 is ₦5,000 (total ₦30,000); and Month 4 interest on ₦25,000 is ₦2,500 (total ₦27,500).",
+          "Read this section before you apply, because the way interest is calculated changes what the loan costs you. Ibom Vendors Hub charges a flat 10% per month of the original amount approved. The interest is worked out once on the principal you borrowed and repeated for every month of the term, so it does not fall as you repay. Tenure runs from 1 to 12 months.",
+          "Worked example on an approved ₦100,000 facility over 4 months: monthly interest is ₦100,000 x 10% = ₦10,000, every month, unchanged. Total interest is ₦10,000 x 4 = ₦40,000. Total repayable is ₦100,000 + ₦40,000 = ₦140,000. Under a Pure Loan that is four equal instalments of ₦35,000. Under a Financial Lease, months 1 to 3 pay the ₦10,000 interest only, and month 4 settles the final ₦10,000 of interest plus the whole ₦100,000 principal as a balloon payment of ₦110,000.",
+          "The comparison that matters: a reducing-balance loan at the same headline 10% would cost about ₦125,000 in total on these figures, because interest would be recalculated each month on whatever principal is still outstanding. Ours does not work that way, and the difference is ₦15,000 on a ₦100,000 borrowing. If another lender quotes you a reducing-balance schedule, that is why their total looks smaller even at an identical monthly rate.",
         ],
         bullets: [
-          "Weekly, bi-weekly, and monthly repayment options allow you to match collections to how frequently your shop generates sales.",
-          "Paying down instalments on schedule keeps your repayment progress clear inside your account dashboard.",
+          "A flat 10% per month is a nominal annual percentage rate of 120%. The effective annual cost is higher still, because you pay interest on the full original principal for the whole term while repaying it down month by month. This is expensive credit, and it should be compared against a cooperative society, a bank SME facility or a merchant cash advance before you commit.",
+          "The exact monthly interest, total interest and total repayable for your own figures are calculated on the application form as you type, before you submit, and again in your repayment schedule if you are approved. Nothing is added afterwards.",
+          "Weekly, bi-weekly and monthly repayment options let you match collections to how often your shop generates sales. Your chosen cadence changes when you pay, not how much interest accrues.",
+          "Missing a scheduled instalment is a default. The outstanding balance can be accelerated so the whole remainder falls due at once, and recovery can be pursued against you and against both sureties, who are jointly liable under the guarantee they signed.",
         ],
       },
       {
@@ -370,7 +373,7 @@ export const MARKETPLACE_GUIDES: MarketplaceGuide[] = [
       {
         question: "Can a loan officer approve a partial amount instead of declining outright?",
         answer:
-          "Yes. If your business premises and turnover safely support a smaller amount than requested, the assessing officer can approve an adjusted amount and generate an updated reducing-balance schedule.",
+          "Yes. If your business premises and turnover safely support a smaller amount than requested, the assessing officer can approve an adjusted principal and your repayment figures recalculate strictly from that approved amount. The flat 10% monthly rate itself does not change, so a smaller principal means proportionally less interest and a smaller total repayable."
       },
       {
         question: "Who qualifies to act as my two sureties (guarantors)?",

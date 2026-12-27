@@ -141,9 +141,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Native of (Town)"
+                label="Native of (Town) (optional)"
                 htmlFor="native_of"
-                required
                 error={state.fieldErrors?.native_of}
               >
                 <input
@@ -152,7 +151,6 @@ export function LoanApplicationForm({
                   type="text"
                   className="input"
                   placeholder="e.g. Uyo"
-                  required
                 />
               </Field>
               <Field
@@ -298,9 +296,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Religion"
+                label="Religion (optional)"
                 htmlFor="religion"
-                required
                 error={state.fieldErrors?.religion}
               >
                 <input
@@ -309,13 +306,11 @@ export function LoanApplicationForm({
                   type="text"
                   className="input"
                   placeholder="e.g. Christianity"
-                  required
                 />
               </Field>
               <Field
-                label="Worship With"
+                label="Worship With (optional)"
                 htmlFor="worship_with"
-                required
                 error={state.fieldErrors?.worship_with}
               >
                 <input
@@ -324,13 +319,11 @@ export function LoanApplicationForm({
                   type="text"
                   className="input"
                   placeholder="e.g. Church name"
-                  required
                 />
               </Field>
               <Field
-                label="Post / Position"
+                label="Post / Position (optional)"
                 htmlFor="post_position"
-                required
                 error={state.fieldErrors?.post_position}
               >
                 <input
@@ -339,13 +332,11 @@ export function LoanApplicationForm({
                   type="text"
                   className="input"
                   placeholder="e.g. Member, Deacon"
-                  required
                 />
               </Field>
               <Field
-                label="Church Address"
+                label="Church Address (optional)"
                 htmlFor="church_address"
-                required
                 error={state.fieldErrors?.church_address}
               >
                 <input
@@ -354,7 +345,6 @@ export function LoanApplicationForm({
                   type="text"
                   className="input"
                   placeholder="e.g. Church address"
-                  required
                 />
               </Field>
             </div>
@@ -531,9 +521,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Native of (Town)"
+                label="Native of (Town) (optional)"
                 htmlFor="surety1_native_of"
-                required
                 error={state.fieldErrors?.surety1_native_of}
               >
                 <input
@@ -541,7 +530,6 @@ export function LoanApplicationForm({
                   name="surety1_native_of"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
@@ -679,9 +667,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Religion"
+                label="Religion (optional)"
                 htmlFor="surety1_religion"
-                required
                 error={state.fieldErrors?.surety1_religion}
               >
                 <input
@@ -689,13 +676,11 @@ export function LoanApplicationForm({
                   name="surety1_religion"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Worship With"
+                label="Worship With (optional)"
                 htmlFor="surety1_worship_with"
-                required
                 error={state.fieldErrors?.surety1_worship_with}
               >
                 <input
@@ -703,13 +688,11 @@ export function LoanApplicationForm({
                   name="surety1_worship_with"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Post / Position"
+                label="Post / Position (optional)"
                 htmlFor="surety1_post_position"
-                required
                 error={state.fieldErrors?.surety1_post_position}
               >
                 <input
@@ -717,13 +700,11 @@ export function LoanApplicationForm({
                   name="surety1_post_position"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Church Address"
+                label="Church Address (optional)"
                 htmlFor="surety1_church_address"
-                required
                 error={state.fieldErrors?.surety1_church_address}
               >
                 <input
@@ -731,7 +712,6 @@ export function LoanApplicationForm({
                   name="surety1_church_address"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
             </div>
@@ -806,9 +786,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Native of (Town)"
+                label="Native of (Town) (optional)"
                 htmlFor="surety2_native_of"
-                required
                 error={state.fieldErrors?.surety2_native_of}
               >
                 <input
@@ -816,7 +795,6 @@ export function LoanApplicationForm({
                   name="surety2_native_of"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
@@ -954,9 +932,8 @@ export function LoanApplicationForm({
                 />
               </Field>
               <Field
-                label="Religion"
+                label="Religion (optional)"
                 htmlFor="surety2_religion"
-                required
                 error={state.fieldErrors?.surety2_religion}
               >
                 <input
@@ -964,13 +941,11 @@ export function LoanApplicationForm({
                   name="surety2_religion"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Worship With"
+                label="Worship With (optional)"
                 htmlFor="surety2_worship_with"
-                required
                 error={state.fieldErrors?.surety2_worship_with}
               >
                 <input
@@ -978,13 +953,11 @@ export function LoanApplicationForm({
                   name="surety2_worship_with"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Post / Position"
+                label="Post / Position (optional)"
                 htmlFor="surety2_post_position"
-                required
                 error={state.fieldErrors?.surety2_post_position}
               >
                 <input
@@ -992,13 +965,11 @@ export function LoanApplicationForm({
                   name="surety2_post_position"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
               <Field
-                label="Church Address"
+                label="Church Address (optional)"
                 htmlFor="surety2_church_address"
-                required
                 error={state.fieldErrors?.surety2_church_address}
               >
                 <input
@@ -1006,7 +977,6 @@ export function LoanApplicationForm({
                   name="surety2_church_address"
                   type="text"
                   className="input"
-                  required
                 />
               </Field>
             </div>
@@ -1165,6 +1135,38 @@ export function LoanApplicationForm({
               </div>
             </div>
 
+            <div className="mt-4 rounded-xl border border-ink-200 bg-ink-50 p-4">
+              <div className="flex items-start gap-3">
+                <input
+                  id="sensitive_consent"
+                  name="sensitive_consent"
+                  type="checkbox"
+                  aria-describedby="sensitive_consent_note"
+                  className="size-4 text-brand-700 mt-1 shrink-0"
+                />
+                <label htmlFor="sensitive_consent" className="text-sm text-ink-700 leading-6 cursor-pointer">
+                  <span className="font-semibold text-ink-900">
+                    Optional: I allow you to keep the origin and worship details above
+                  </span>
+                  <span id="sensitive_consent_note" className="mt-1 block text-xs leading-5 text-ink-600">
+                    This covers Native of (Town), Religion, Worship With, Post / Position and Church
+                    Address — for you and for both sureties. They are{" "}
+                    <span className="font-semibold">optional</span>. Leave this box unticked and we
+                    will not store any of them, even if the fields have text in them. A loan officer
+                    may use them to find you and your sureties during the physical assessment. They
+                    never affect whether you are approved, how much you can borrow, or what you are
+                    charged. If you name sureties here, confirm each of them is happy for their
+                    details to be held for this application — they can write to{" "}
+                    <a href="mailto:support@ibomvendorshub.com" className="font-semibold text-brand-800 underline">support@ibomvendorshub.com</a>{" "}
+                    about their own data at any time.
+                  </span>
+                </label>
+              </div>
+              {state.fieldErrors?.sensitive_consent ? (
+                <p className="error-text mt-2">{state.fieldErrors.sensitive_consent}</p>
+              ) : null}
+            </div>
+
             <div className="mt-4 flex items-start gap-3">
               <input
                 id="terms_accepted"
@@ -1180,7 +1182,7 @@ export function LoanApplicationForm({
               </label>
             </div>
             <p className="mt-3 text-xs text-ink-500">
-              Interest is fixed at 10% per month (1 to 12 months). Applications are reviewed by an assigned loan officer who will contact you for a physical assessment before a decision is made.{" "}
+              Interest is a flat 10% per month of the amount borrowed (1 to 12 months) — a nominal 120% APR. It is not a reducing balance, so monthly interest does not fall as you repay. This is expensive credit; compare it against other options before you submit. Applications are reviewed by an assigned loan officer who will contact you for a physical assessment before a decision is made.{" "}
               <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">
                 Platform Terms
               </Link>{" "}
@@ -1195,7 +1197,8 @@ export function LoanApplicationForm({
             <p className="text-xs text-ink-500">
               All fields marked <span className="text-red-500">*</span> are
               required. Passport photographs are required for you and both
-              sureties.
+              sureties. The origin and worship fields are not — leaving them
+              blank will not disadvantage your application.
             </p>
             <Button
               type="submit"

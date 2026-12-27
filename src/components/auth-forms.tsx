@@ -836,9 +836,23 @@ export function CustomerRegisterForm({ next }: { next?: string }) {
         </div>
       </Field>
       <label className="flex items-start gap-2 text-sm text-ink-600">
-        <input type="checkbox" name="acceptTerms" className="mt-0.5 size-4" required />
+        <input
+          type="checkbox"
+          name="acceptTerms"
+          className="mt-0.5 size-4"
+          required
+          aria-describedby="acceptTerms-note"
+        />
         <span>
-          I agree to the <Link href="/terms" className="font-semibold text-brand-800 underline">terms of service</Link>.
+          I agree to the{" "}
+          <Link href="/terms" className="font-semibold text-brand-800 underline">terms of service</Link>{" "}
+          and I have read the{" "}
+          <Link href="/privacy" className="font-semibold text-brand-800 underline">privacy policy</Link>.
+          <span id="acceptTerms-note" className="mt-0.5 block text-xs leading-5 text-ink-500">
+            Creating an account stores your name, email and password hash. A vendor account also
+            stores your NIN, proof of residence and settlement bank details so the storefront can be
+            verified and paid.
+          </span>
         </span>
       </label>
       {state?.fieldErrors?.acceptTerms ? <p className="error-text">{state.fieldErrors.acceptTerms}</p> : null}

@@ -39,6 +39,22 @@ export default async function AdminSettingsPage() {
                 loanRepaymentBankName: settings.loan_repayment_bank_name,
                 loanRepaymentAccountName: settings.loan_repayment_account_name,
                 loanRepaymentAccountNumber: settings.loan_repayment_account_number,
+                // Business details render as empty, never as a guessed value:
+                // the footer publishes only what an administrator has confirmed.
+                registeredBusinessName: settings.registered_business_name ?? "",
+                registrationNumber: settings.registration_number ?? "",
+                registeredAddress: settings.registered_address ?? "",
+                taxIdentificationNumber: settings.tax_identification_number ?? "",
+                lendingLicenceNumber: settings.lending_licence_number ?? "",
+                lendingLicenceAuthority: settings.lending_licence_authority ?? "",
+                fccpcRegistrationNumber: settings.fccpc_registration_number ?? "",
+                dataProtectionOfficer: settings.data_protection_officer ?? "",
+                // The resolved documents, which are the built-in defaults until
+                // someone saves a copy of their own at least 800 characters long.
+                termsMarkdown: settings.terms_markdown,
+                privacyMarkdown: settings.privacy_markdown,
+                cookiePolicyMarkdown: settings.cookie_policy_markdown,
+                refundPolicyMarkdown: settings.refund_policy_markdown,
               }}
             />
           </div>

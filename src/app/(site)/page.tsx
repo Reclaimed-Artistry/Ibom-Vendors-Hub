@@ -131,7 +131,7 @@ export default async function HomePage() {
               <span className="inline-flex items-center gap-1.5"><Truck className="size-4 text-brand-400" /> Delivery & pickup</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="size-4 text-brand-400" /> Live order tracking</span>
             </div>
-            <Link href="/loan" className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-gold-600 transition-colors">
+            <Link href="/loan" className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-6 py-3 text-sm font-semibold text-ink-900 shadow-lg hover:bg-gold-600 transition-colors">
               <FileText className="size-4" /> Take a loan
             </Link>
           </div>
@@ -336,7 +336,7 @@ export default async function HomePage() {
                       <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
                       <p className="truncate text-xs text-ink-400">{store.city}, {store.state}</p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-600">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-700">
                       <Star className="size-3.5 fill-current" /> {store.rating_avg || "New"}
                     </span>
                   </div>
@@ -385,7 +385,7 @@ export default async function HomePage() {
               <FileText className="size-5 text-brand-700" />
               <h3 className="mt-3 text-sm font-bold text-ink-900">4. MSME working capital</h3>
               <p className="mt-2 text-sm leading-6 text-ink-600">
-                Growing Akwa Ibom businesses can apply for verified Pure Loans or Financial Leases with Money Steward at 10% monthly reducing balance.
+                Growing Akwa Ibom businesses can apply for verified Pure Loans or Financial Leases with Money Steward at a flat 10% monthly rate on the approved principal (a nominal 120% APR).
               </p>
             </div>
           </div>

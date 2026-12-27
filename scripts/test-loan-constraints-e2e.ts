@@ -26,18 +26,21 @@ import { systemDb } from "../src/lib/db";
  * The file's own transaction control has to be removed, and removed wherever it
  * sits in the file rather than only at the top.
  *
- * `scripts/migrate.ts` anchors its strip of the opening transaction keyword to
- * the very start of the file, which does not match here: this file, like 0047,
- * opens with a block of comments. Anchored that way the opening keyword survives
- * while the closing one at the end of the file is removed, so the migration runs
- * inside a transaction nobody commits. Every read in this script still sees the
- * repair, because they share the pooled connection that holds the open
- * transaction; the assertions pass; and the change is rolled back when the
- * process exits. Stripping both keywords on their own line anywhere in the file
- * is what makes this validate the SQL rather than an illusion of it.
+ * Anchoring that strip to the start and end of the file silently fails here:
+ * this file, like 0047, opens with a block of comments, so an anchored
+ * `^begin;` never matches. Anchored that way the opening keyword survives while
+ * the closing one is removed, and the migration runs inside a transaction nobody
+ * commits. Every read in this script still sees the repair, because they share
+ * the pooled connection that holds the open transaction; the assertions pass;
+ * and the change is rolled back when the process exits. Stripping both keywords
+ * on their own line anywhere in the file is what makes this validate the SQL
+ * rather than an illusion of it.
  *
- * (migrate.ts itself is fine: it wraps each file in its own transaction and
- * commits it, so a stray inner BEGIN is only a warning there.)
+ * `scripts/migrate.ts` had exactly this bug and was fixed to strip globally.
+ * It is not merely cosmetic there: a surviving inner `commit;` — which 0033 and
+ * 0049 both had, because each closes with a comment footer — committed the
+ * wrapper transaction in the middle of the file, leaving the `schema_migrations`
+ * bookkeeping row to be inserted outside any transaction.
  */
 
 const SQL = readFileSync("supabase/migrations/0048_loan_repayment_status_constraint.sql", "utf8")

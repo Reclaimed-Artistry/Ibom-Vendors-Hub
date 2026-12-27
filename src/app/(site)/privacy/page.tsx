@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { publicMetadata, siteUrl } from "@/lib/seo";
-import { DEFAULT_PRIVACY_POLICY } from "@/lib/legal-defaults";
 import { LegalMarkdown } from "@/components/legal-markdown";
 
 export const metadata = publicMetadata({
@@ -13,10 +12,14 @@ export const metadata = publicMetadata({
 
 export default async function PrivacyPage() {
   const settings = await getSettings();
-  const markdown =
-    settings.privacy_markdown && settings.privacy_markdown.trim().length >= 800
-      ? settings.privacy_markdown
-      : DEFAULT_PRIVACY_POLICY;
+  /**
+   * Resolved in `src/lib/settings.ts`, which substitutes the database's own copy
+   * only when it is at least 800 characters long and otherwise falls back to
+   * DEFAULT_PRIVACY_POLICY. Keeping that floor in one place is what stops the four legal pages
+   * from drifting apart — three of them publishing a lawyer's revision while the
+   * fourth still shows the built-in document, with nothing on screen to say so.
+   */
+  const privacyPolicy = settings.privacy_markdown;
 
   return (
     <div className="container-page max-w-3xl py-12">
@@ -24,14 +27,20 @@ export default async function PrivacyPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Legal &amp; Compliance</p>
         <h1 className="mt-2 font-display text-3xl text-ink-900">Privacy Policy</h1>
         <p className="mt-1 text-xs text-ink-400">
-          Effective November 2026 · {settings.platform_name}
+          Effective December 2026 · {settings.platform_name}
         </p>
         <div className="mt-6 border-t border-ink-100 pt-2">
-          <LegalMarkdown markdown={markdown} />
+          <LegalMarkdown markdown={privacyPolicy} />
         </div>
         <div className="mt-8 flex flex-wrap gap-4 border-t border-ink-100 pt-5 text-xs text-ink-500">
           <Link href="/terms" className="font-semibold text-brand-800 hover:underline">
             Read Terms of Service →
+          </Link>
+          <Link href="/cookie-policy" className="font-semibold text-brand-800 hover:underline">
+            Read the Cookie Policy →
+          </Link>
+          <Link href="/refunds" className="font-semibold text-brand-800 hover:underline">
+            Read the Refund Policy →
           </Link>
           <Link href="/contact" className="font-semibold text-brand-800 hover:underline">
             Contact Support →

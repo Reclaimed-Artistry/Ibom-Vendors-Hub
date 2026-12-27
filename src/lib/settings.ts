@@ -8,7 +8,12 @@ import {
   DEFAULT_OVERDUE_REMINDER_DAYS,
   normaliseReminderDays,
 } from "@/lib/loan-schedule";
-import { DEFAULT_PRIVACY_POLICY, DEFAULT_TERMS_OF_SERVICE } from "@/lib/legal-defaults";
+import {
+  DEFAULT_COOKIE_POLICY,
+  DEFAULT_PRIVACY_POLICY,
+  DEFAULT_REFUND_POLICY,
+  DEFAULT_TERMS_OF_SERVICE,
+} from "@/lib/legal-defaults";
 
 /**
  * The platform's loan repayment account, as it ships.
@@ -28,7 +33,34 @@ function orDefault(value: unknown, fallback: string): string {
   return text.length > 0 ? text : fallback;
 }
 
-const DEFAULTS: PlatformSettings = {
+/** The four legal documents, as columns on `platform_settings`. */
+const LEGAL_DOCUMENT_COLUMNS = [
+  "terms_markdown",
+  "privacy_markdown",
+  "cookie_policy_markdown",
+  "refund_policy_markdown",
+] as const;
+
+/**
+ * What `getSettings()` actually returns: the row type with the four legal
+ * documents narrowed from `string | null` to `string`.
+ *
+ * `loadSettings()` guarantees that — every one of the four is either the
+ * database's own copy, when it is long enough to be a real document, or the
+ * published default from `src/lib/legal-defaults.ts`. Saying so in the type is
+ * what lets a page render `settings.cookie_policy_markdown` straight into
+ * `<LegalMarkdown markdown={...}>` without a null branch that can never be
+ * taken, and it makes the compiler reject the day someone adds a fifth document
+ * and forgets to resolve it.
+ *
+ * It stays assignable to `PlatformSettings` (`string` widens to `string | null`),
+ * so every helper below that takes the row type is unaffected.
+ */
+export type ResolvedSettings = Omit<PlatformSettings, (typeof LEGAL_DOCUMENT_COLUMNS)[number]> & {
+  readonly [K in (typeof LEGAL_DOCUMENT_COLUMNS)[number]]: string;
+};
+
+const DEFAULTS: ResolvedSettings = {
   id: 1,
   platform_name: "Ibom Vendors Hub",
   tagline: "Every business. One address.",
@@ -60,11 +92,22 @@ const DEFAULTS: PlatformSettings = {
   loan_repayment_account_number: DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
   terms_markdown: DEFAULT_TERMS_OF_SERVICE,
   privacy_markdown: DEFAULT_PRIVACY_POLICY,
+  cookie_policy_markdown: DEFAULT_COOKIE_POLICY,
+  refund_policy_markdown: DEFAULT_REFUND_POLICY,
+  // Deliberately null, not a plausible-looking guess. See PlatformSettings.
+  registered_business_name: null,
+  registration_number: null,
+  registered_address: null,
+  tax_identification_number: null,
+  lending_licence_number: null,
+  lending_licence_authority: null,
+  fccpc_registration_number: null,
+  data_protection_officer: null,
   social: {},
   maintenance_mode: false,
 };
 
-async function loadSettings(): Promise<PlatformSettings> {
+async function loadSettings(): Promise<ResolvedSettings> {
   try {
     const row = await systemDb.maybeOne<PlatformSettings>(
       `select * from platform_settings where id = 1`,
@@ -81,6 +124,21 @@ async function loadSettings(): Promise<PlatformSettings> {
         row.privacy_markdown && row.privacy_markdown.trim().length >= 800
           ? row.privacy_markdown
           : DEFAULT_PRIVACY_POLICY,
+      /**
+       * Same 800-character floor as the two above: a database value only replaces
+       * the published document when it is a document. The columns are nullable and
+       * absent before migration 0050, so `row.cookie_policy_markdown` can be
+       * undefined on a database that has not been migrated yet — the `&&` short-
+       * circuits and the default stands rather than throwing on a deploy.
+       */
+      cookie_policy_markdown:
+        row.cookie_policy_markdown && row.cookie_policy_markdown.trim().length >= 800
+          ? row.cookie_policy_markdown
+          : DEFAULT_COOKIE_POLICY,
+      refund_policy_markdown:
+        row.refund_policy_markdown && row.refund_policy_markdown.trim().length >= 800
+          ? row.refund_policy_markdown
+          : DEFAULT_REFUND_POLICY,
       commission_rate: Number(row.commission_rate),
       expiry_reminder_days: row.expiry_reminder_days?.length ? row.expiry_reminder_days : [7, 3, 1],
       // Normalised on read so the reminder job and the settings form always see

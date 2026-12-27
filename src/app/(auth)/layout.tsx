@@ -29,9 +29,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-ink-500 whitespace-nowrap">© {new Date().getFullYear()} <span className="whitespace-nowrap">{settings.platform_name}</span></p>
+        <p className="relative text-xs text-ink-300 whitespace-nowrap">© {new Date().getFullYear()} <span className="whitespace-nowrap">{settings.platform_name}</span></p>
       </div>
-      <div className="flex flex-col justify-center px-5 py-10 sm:px-10">
+      <main id="main-content" tabIndex={-1} className="flex flex-col justify-center px-5 py-10 sm:px-10">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex justify-center lg:hidden">
             <Logo height={44} />
@@ -41,7 +41,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <Link href="/" className="hover:text-ink-700">← Back to marketplace</Link>
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

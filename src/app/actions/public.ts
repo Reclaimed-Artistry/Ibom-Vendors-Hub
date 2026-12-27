@@ -31,6 +31,17 @@ export interface PublicState {
 /* -------------------------------------------------------------------------- */
 export async function submitCheckoutAction(_prev: PublicState, formData: FormData): Promise<PublicState> {
   const user = await getCurrentUser();
+  // Agreement to the terms and the refund policy, enforced server-side as well
+  // as by the checkbox's own `required`: the field is client state, so a
+  // hand-built POST would otherwise place an order nobody agreed anything for.
+  // Checked before anything is parsed so the refusal is the first thing a
+  // crafted request meets.
+  if (formData.get("acceptOrderTerms") !== "on") {
+    return {
+      error: "Please confirm you accept the Terms of Service and the Refund Policy before placing your order.",
+      fieldErrors: { acceptOrderTerms: "You must accept to place the order." },
+    };
+  }
   if (!user) {
     return {
       error: "Please sign in to your account before checking out.",
@@ -116,6 +127,15 @@ export async function submitCheckoutAction(_prev: PublicState, formData: FormDat
 /* Contact / support                                                          */
 /* -------------------------------------------------------------------------- */
 export async function submitContactAction(_prev: PublicState, formData: FormData): Promise<PublicState> {
+  // A support message carries a name, an email address and free text that may
+  // hold anything the sender chooses to type. Recording consent to process it
+  // is the lawful basis for holding it, so it is checked before the write.
+  if (formData.get("consent") !== "on") {
+    return {
+      error: "Please confirm we may use your details to answer this message.",
+      fieldErrors: { consent: "You must agree before sending." },
+    };
+  }
   const parsed = messageSchema.safeParse({
     storeId: formData.get("storeId") ?? "",
     orderId: formData.get("orderId") ?? "",

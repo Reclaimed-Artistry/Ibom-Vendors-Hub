@@ -68,6 +68,33 @@ export interface PlatformSettings {
   loan_repayment_account_number: string;
   terms_markdown: string | null;
   privacy_markdown: string | null;
+  /**
+   * Database overrides for the cookie and refund policies, added by migration
+   * 0050 so all four legal documents can be revised by a lawyer without a deploy.
+   * `src/lib/settings.ts` substitutes them only when at least 800 characters
+   * long; below that the published default in `src/lib/legal-defaults.ts` stands,
+   * so a half-finished draft cannot replace a real policy on a live site.
+   */
+  cookie_policy_markdown: string | null;
+  refund_policy_markdown: string | null;
+  /**
+   * Registered business identity, added by migration 0050.
+   *
+   * Every one of these is nullable with NO default, and the footer renders only
+   * what has actually been filled in. They are facts about a legal entity —
+   * registered name, CAC/RC number, registered address, tax number, money-lender
+   * licence — that appear nowhere in this repository. Seeding plausible-looking
+   * values would publish false registration details on a site that takes loan
+   * applications, which is a worse outcome than publishing nothing.
+   */
+  registered_business_name: string | null;
+  registration_number: string | null;
+  registered_address: string | null;
+  tax_identification_number: string | null;
+  lending_licence_number: string | null;
+  lending_licence_authority: string | null;
+  fccpc_registration_number: string | null;
+  data_protection_officer: string | null;
   social: Record<string, string>;
   maintenance_mode: boolean;
 }

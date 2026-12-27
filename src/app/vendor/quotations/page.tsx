@@ -114,8 +114,19 @@ export default async function VendorQuotationsPage({
                   ) : null}
                   {quotation.reference_images && quotation.reference_images.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
-                      {quotation.reference_images.map((image) => (
-                        <a key={image} href={image} target="_blank" rel="noreferrer" className="block size-16 overflow-hidden rounded-lg border border-ink-100">
+                      {quotation.reference_images.map((image, index, all) => (
+                        <a
+                          key={image}
+                          href={image}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open the customer's reference image ${index + 1} of ${all.length} in a new tab`}
+                          className="block size-16 overflow-hidden rounded-lg border border-ink-100 focus-visible:outline-offset-2"
+                        >
+                          {/* The image is decorative next to its own accessible
+                              link name, so an empty alt is correct here — a
+                              screen reader would otherwise announce the label
+                              and the alt twice. */}
                           <Image src={image} alt="" width={64} height={64} className="size-16 object-cover" />
                         </a>
                       ))}

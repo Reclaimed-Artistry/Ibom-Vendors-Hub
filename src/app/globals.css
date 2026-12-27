@@ -4,11 +4,35 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
 
+  /*
+    Contrast contract (WCAG 2.2 AA). Every token below is measured against the
+    surfaces it is actually used on, not against white in isolation:
+
+      ink-300 #a3b1aa  reserved for muted TEXT ON DARK surfaces (bg-ink-900,
+                       bg-ink-800, bg-white/5 over them) = 8.01:1, and for
+                       borders on light surfaces. Do NOT use it as body text on
+                       white: 2.23:1.
+      ink-400 #627369  the lightest grey permitted for text on white / ink-50 =
+                       5.03 / 4.72:1. Was #74857c (3.90 / 3.65:1), which failed
+                       AA across 398 text-xs and text-sm uses.
+      ink-500 #566860  5.92:1 — secondary text.
+      ink-600 #42524b  8.27:1 — body copy.
+      brand-600 #059669 3.77:1 — icons, borders, progress fills and checkbox
+                       accents only (3:1 non-text rule). Text on light surfaces
+                       must use brand-700 (5.48:1); white text needs a brand-700
+                       or brand-800 fill (5.48 / 7.68:1).
+      gold-600 #b8802c  3.41:1 — decorative fills only. Text uses gold-700
+                       #8f6220 (5.34:1). White on gold-500 is 2.30:1: put
+                       ink-900 on gold instead, as .btn-gold does.
+
+    scripts/test-compliance.ts recomputes these ratios from this file and fails
+    the build if a token regresses below its stated floor.
+  */
   --color-ink-50: #f6f8f7;
   --color-ink-100: #e7ece9;
   --color-ink-200: #cbd5cf;
   --color-ink-300: #a3b1aa;
-  --color-ink-400: #74857c;
+  --color-ink-400: #627369;
   --color-ink-500: #566860;
   --color-ink-600: #42524b;
   --color-ink-700: #34423c;
@@ -74,6 +98,25 @@
 @layer components {
   .container-page {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  /*
+    Keyboard users get one press to reach the page content instead of tabbing
+    through the header nav on every navigation. Visually hidden until focused —
+    it must never be display:none, or it drops out of the tab order entirely.
+  */
+  .skip-link {
+    @apply fixed left-4 top-4 z-[100] rounded-xl bg-brand-800 px-4 py-2.5 text-sm font-semibold text-white
+      shadow-lg transition-transform;
+    transform: translateY(-200%);
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+  /* Respect a visitor's own motion preference, whatever SiteMotion is set to. */
+  @media (prefers-reduced-motion: reduce) {
+    .skip-link {
+      transition: none;
+    }
   }
   .btn {
     @apply inline-flex max-w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold

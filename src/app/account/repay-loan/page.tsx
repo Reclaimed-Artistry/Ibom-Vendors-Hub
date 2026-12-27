@@ -101,7 +101,7 @@ export default async function RepayLoanPage({
           <div className="mb-4"><Alert tone="danger">{verifyResult.error}</Alert></div>
         ) : null}
         <div className="rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-sm">
-          <CreditCard className="mx-auto mb-4 size-10 text-ink-300" />
+          <CreditCard className="mx-auto mb-4 size-10 text-ink-400" />
           <h3 className="mb-2 text-lg font-semibold text-ink-900">
             No active loan to repay
           </h3>

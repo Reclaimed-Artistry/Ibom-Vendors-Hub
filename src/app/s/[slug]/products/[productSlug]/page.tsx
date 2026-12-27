@@ -134,7 +134,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <h1 className="mt-3 font-display text-3xl text-ink-900">{product.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-500">
             {product.rating_count > 0 ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-gold-600">
+              <span className="inline-flex items-center gap-1 font-semibold text-gold-700">
                 <Star className="size-4 fill-current" /> {product.rating_avg} ({product.rating_count})
               </span>
             ) : (
@@ -346,7 +346,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                           <Badge tone="success">Verified purchase</Badge>
                         ) : null}
                       </div>
-                      <span className="shrink-0 text-xs text-gold-600">{"★".repeat(review.rating)}</span>
+                      <span className="shrink-0 text-xs text-gold-700">{"★".repeat(review.rating)}</span>
                     </div>
                     {review.title ? <p className="mt-0.5 text-sm font-medium text-ink-800">{review.title}</p> : null}
                     <p className="mt-1 text-sm leading-6 text-ink-600">{review.comment}</p>

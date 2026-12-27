@@ -241,8 +241,11 @@ export function RealtimeAnalytics({ initialData }: RealtimeAnalyticsProps) {
                     <th className="pb-3 px-4 text-left text-xs font-semibold text-ink-400">
                       Referrer
                     </th>
-                    <th className="pb-3 px-4 text-left text-xs font-semibold text-ink-400">
-                      IP
+                    <th
+                      className="pb-3 px-4 text-left text-xs font-semibold text-ink-400"
+                      title="Truncated before storage: IPv4 keeps the first three octets, IPv6 the first four groups. A full address is never recorded."
+                    >
+                      Network (IP, truncated)
                     </th>
                   </tr>
                 </thead>

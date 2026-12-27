@@ -95,7 +95,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
               </div>
             </div>
           </header>
-          <main className="pb-12">{children}</main>
+          <main id="main-content" tabIndex={-1} className="pb-12">{children}</main>
         </div>
       </div>
     </div>

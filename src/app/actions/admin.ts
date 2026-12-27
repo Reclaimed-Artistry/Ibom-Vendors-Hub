@@ -648,7 +648,14 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
            loan_advance_reminder_days=$14, loan_overdue_reminder_days=$15,
            loan_reminders_enabled=$16,
            loan_repayment_bank_name=$17, loan_repayment_account_name=$18,
-           loan_repayment_account_number=$19, updated_at=now()
+           loan_repayment_account_number=$19,
+           registered_business_name=$20, registration_number=$21,
+           registered_address=$22, tax_identification_number=$23,
+           lending_licence_number=$24, lending_licence_authority=$25,
+           fccpc_registration_number=$26, data_protection_officer=$27,
+           terms_markdown=$28, privacy_markdown=$29,
+           cookie_policy_markdown=$30, refund_policy_markdown=$31,
+           updated_at=now()
          where id = 1`,
         [
           str("platformName") || "Ibom Vendors Hub",
@@ -676,6 +683,30 @@ export async function savePlatformSettingsAction(_prev: AdminState, formData: Fo
           str("loanRepaymentAccountName") || DEFAULT_LOAN_REPAYMENT_ACCOUNT_NAME,
           str("loanRepaymentAccountNumber").replace(/[^0-9]/g, "") ||
             DEFAULT_LOAN_REPAYMENT_ACCOUNT_NUMBER,
+          /**
+           * Business details store NULL when blank rather than an empty string.
+           * The footer filters on a non-empty trimmed value, so either would
+           * hide the row, but NULL is the honest representation of "not
+           * supplied" and keeps `select` output readable.
+           */
+          str("registeredBusinessName") || null,
+          str("registrationNumber") || null,
+          str("registeredAddress") || null,
+          str("taxIdentificationNumber") || null,
+          str("lendingLicenceNumber") || null,
+          str("lendingLicenceAuthority") || null,
+          str("fccpcRegistrationNumber") || null,
+          str("dataProtectionOfficer") || null,
+          /**
+           * A legal document is stored NULL when blank, which is what makes the
+           * built-in default publish again. Storing an empty string would be
+           * indistinguishable to `settings.ts` (both fail the 800-character
+           * floor) but would look like a deliberate policy in a database dump.
+           */
+          str("termsMarkdown") || null,
+          str("privacyMarkdown") || null,
+          str("cookiePolicyMarkdown") || null,
+          str("refundPolicyMarkdown") || null,
         ],
       );
       await logActivity(

@@ -78,7 +78,7 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
                 <h1 className="text-balance break-words hyphens-auto font-display text-xl leading-snug text-ink-900 sm:text-3xl">{store.name}</h1>
                 <p className="text-sm text-ink-500">{store.tagline}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
-                  <span className="inline-flex items-center gap-1 font-semibold text-gold-600">
+                  <span className="inline-flex items-center gap-1 font-semibold text-gold-700">
                     <Star className="size-3.5 fill-current" /> {store.rating_count > 0 ? `${store.rating_avg} (${store.rating_count} reviews)` : "New vendor"}
                   </span>
                   <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" /> {store.address ? `${store.address}, ` : ""}{store.city}, {store.state}</span>
@@ -223,7 +223,7 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
                   <Card key={review.id} className="card-pad">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-ink-900">{review.customer_name}</p>
-                      <span className="text-xs text-gold-600">{"★".repeat(review.rating)}<span className="text-ink-200">{"★".repeat(5 - review.rating)}</span></span>
+                      <span className="text-xs text-gold-700">{"★".repeat(review.rating)}<span className="text-ink-200">{"★".repeat(5 - review.rating)}</span></span>
                     </div>
                     {review.title ? <p className="mt-1 text-sm font-medium text-ink-800">{review.title}</p> : null}
                     <p className="mt-1 text-sm leading-6 text-ink-600">{review.comment}</p>

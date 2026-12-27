@@ -115,7 +115,7 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-display text-xl leading-tight text-white">{store.name}</span>
-                      <span className="mt-0.5 block truncate text-[11.5px] text-ink-300">{[store.city, store.state].filter(Boolean).join(", ")}</span>
+                      <span className="mt-0.5 block truncate text-[11.5px] text-ink-400">{[store.city, store.state].filter(Boolean).join(", ")}</span>
                     </span>
                   </div>
                   <p className="line-clamp-2 text-[13px] leading-relaxed text-ink-200">{store.summary}</p>
@@ -165,7 +165,7 @@ export function FeaturedStoreCarousel({ stores, label = "Featured stores" }: { s
               <ChevronRight className="size-4" />
             </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-ink-300">Select a card on either side to bring it forward</p>
+          <p className="mt-2 text-center text-[11px] text-ink-400">Select a card on either side to bring it forward</p>
         </>
       ) : null}
     </section>

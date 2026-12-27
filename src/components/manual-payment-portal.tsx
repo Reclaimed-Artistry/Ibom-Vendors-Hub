@@ -13,7 +13,7 @@ export async function ManualPaymentPortal({ reference, payerId, currency }: { re
   if (!user) redirect(`/login?next=${encodeURIComponent(`/pay/${reference}`)}`);
   if (user.id !== payerId) return <div className="container-page py-16"><h1 className="text-xl font-bold">This payment belongs to another customer.</h1></div>;
   const transfers = await systemDb.query<ManualTransfer>(`${transferSelect} where p.reference=$1 and m.customer_id=$2 order by m.created_at, m.id`, [reference, user.id]);
-  return <main className="min-h-screen bg-ink-50 py-10">
+  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-ink-50 py-10">
     <TransferStatusRefresh />
     <div className="container-page max-w-3xl space-y-6">
       <div className="flex justify-center"><Logo height={48} /></div>

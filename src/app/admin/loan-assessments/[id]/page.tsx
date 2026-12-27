@@ -190,16 +190,16 @@ export default async function LoanAssessmentPage({
                     <table className="w-full text-sm text-left border-collapse">
                       <thead>
                         <tr className="border-b border-brand-200">
-                          <th className="px-2 py-1 text-xs text-brand-600 font-semibold">
+                          <th className="px-2 py-1 text-xs text-brand-700 font-semibold">
                             #
                           </th>
-                          <th className="px-2 py-1 text-xs text-brand-600 font-semibold">
+                          <th className="px-2 py-1 text-xs text-brand-700 font-semibold">
                             Due (month)
                           </th>
-                          <th className="px-2 py-1 text-xs text-brand-600 font-semibold text-right">
+                          <th className="px-2 py-1 text-xs text-brand-700 font-semibold text-right">
                             Amount (₦)
                           </th>
-                          <th className="px-2 py-1 text-xs text-brand-600 font-semibold">
+                          <th className="px-2 py-1 text-xs text-brand-700 font-semibold">
                             Description
                           </th>
                         </tr>

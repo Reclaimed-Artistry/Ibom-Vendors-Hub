@@ -222,7 +222,7 @@ export function StoreDescriptionBuilder({
           return (
             <li key={question.key} className="rounded-xl border border-ink-100 p-3">
               <label className="flex items-start gap-2 text-xs font-bold text-ink-900" htmlFor={`builder-${question.key}`}>
-                {done ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> : <Circle className="mt-0.5 size-3.5 shrink-0 text-ink-300" />}
+                {done ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> : <Circle className="mt-0.5 size-3.5 shrink-0 text-ink-400" />}
                 <span>{index + 1}. {question.label}</span>
               </label>
               <p className="mt-1 pl-6 text-[11px] leading-relaxed text-ink-500">{question.hint}</p>

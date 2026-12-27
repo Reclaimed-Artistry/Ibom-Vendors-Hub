@@ -4,6 +4,7 @@ import "./motion.css";
 import { CartProvider } from "@/components/cart";
 import { SiteMotion } from "@/components/site-motion";
 import { VisitBeacon } from "@/components/visit-beacon";
+import { CookieConsent } from "@/components/cookie-consent";
 import { BRAND_ICONS } from "@/lib/brand-assets";
 import { PUBLIC_ROBOTS, SITE_DESCRIPTION, siteUrl, siteVerification } from "@/lib/seo";
 
@@ -61,6 +62,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Metadata API (metadata.other) resolve after the document shell has
           already been flushed, so they land in <body> where the AdSense
           verifier ignores them. Declaring them here guarantees head placement.
+
+          Why the loader is NOT behind the cookie banner: Google's policy
+          verifier and its crawler both fetch pages with no consent cookie, so a
+          banner-gated loader reads to Google as "ads.txt declared but no ad code
+          on the page" and puts the publisher account at risk. Serving different
+          markup to crawlers than to people is cloaking and is not an option
+          either. The banner therefore gates what we actually own — the
+          first-party visit telemetry — and hands visitors Google's own opt-out
+          tools for ad personalisation. If the site is ever marketed into the
+          EEA, UK or Switzerland, Google requires a certified CMP (TCF v2.2)
+          instead; that is a separate integration, not a change to this file.
         */}
         <meta name="google-adsense-account" content="ca-pub-8913201913917754" />
         <script
@@ -70,8 +82,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="w-full max-w-full overflow-x-clip">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <CartProvider>{children}</CartProvider>
         <SiteMotion />
+        <CookieConsent />
         <VisitBeacon />
       </body>
     </html>
