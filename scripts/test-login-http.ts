@@ -54,6 +54,26 @@ function session(headers: IncomingHttpHeaders) {
   return headers["set-cookie"]?.find((cookie) => cookie.startsWith("ivh_session_shared="));
 }
 
+/** One named Set-Cookie header, raw, so its flags can be asserted on. */
+function rawCookie(headers: IncomingHttpHeaders, name: string) {
+  return headers["set-cookie"]?.find((cookie) => cookie.startsWith(`${name}=`));
+}
+
+/** The same cookie reduced to what a browser would echo back. */
+function cookiePair(headers: IncomingHttpHeaders, name: string) {
+  return rawCookie(headers, name)?.split(";")[0];
+}
+
+/** The code we emailed, read back out of the log — locally there is no provider, so this is the only copy. */
+async function emailedCode(email: string, template = "signup_otp") {
+  const row = await systemDb.one<{ payload: { code?: string } }>(
+    `select payload from email_logs where to_email = $1 and template = $2 order by created_at desc limit 1`,
+    [email, template],
+  );
+  assert(row.payload.code, `${template} email carries the code`);
+  return row.payload.code!;
+}
+
 async function main() {
   assert(["127.0.0.1", "localhost"].includes(new URL(BASE).hostname), "Never submit fixture actions to production");
   assert(["127.0.0.1", "localhost"].includes(new URL(process.env.DATABASE_URL ?? "postgres://postgres@127.0.0.1:5544/postgres").hostname), "Local database only");
@@ -131,18 +151,76 @@ async function main() {
       assert.equal((await systemDb.one(`select count(*)::int n from users where email=$1`, [emails[5]])).n, 0);
     }
     const created = await http("/login", signupData());
-    assert.equal(created.status, 303, created.text.slice(-400));
-    assert.equal(created.headers.location, "/checkout?store=fixture");
-    assert(session(created.headers));
-    const user = await systemDb.one<{ id: string; role: string; password_hash: string; full_name: string }>(`select id,role,password_hash,full_name from users where email=$1`, [emails[5]]);
+    assert.equal(created.status, 200, created.text.slice(-400));
+    assert.equal(session(created.headers), undefined, "registration must not issue a session before the code is proven");
+    assert(created.text.includes("Verification code"), "the flip side becomes the code step");
+    assert(!created.text.includes('aria-label="Create account"'), "the details form is not left reachable behind the code step");
+    const challenge = rawCookie(created.headers, "ivh_signup_otp");
+    assert(challenge, "the pending sign-up is carried in a cookie, not in the form");
+    assert(/httponly/i.test(challenge), "the challenge cookie must be httpOnly");
+    assert(/samesite=lax/i.test(challenge));
+    assert(!challenge.includes("=;"), "the challenge cookie carries a value");
+    const challengePair = cookiePair(created.headers, "ivh_signup_otp")!;
+
+    const user = await systemDb.one<{ id: string; role: string; password_hash: string; full_name: string; email_verified_at: string | null }>(`select id,role,password_hash,full_name,email_verified_at from users where email=$1`, [emails[5]]);
     assert.equal(user.role, "customer"); assert.equal(user.full_name, "New Local Account");
     assert(user.password_hash !== password && await verifyPassword(password, user.password_hash));
+    assert.equal(user.email_verified_at, null, "the address is not verified until the code is right");
     assert.equal((await systemDb.one(`select count(*)::int n from customer_profiles where user_id=$1`, [user.id])).n, 1);
-    assert.equal((await systemDb.one(`select count(*)::int n from auth_tokens where user_id=$1 and type='verify_email'`, [user.id])).n, 1);
+    assert.equal((await systemDb.one(`select count(*)::int n from auth_tokens where user_id=$1 and type='signup_otp'`, [user.id])).n, 1);
+    assert.equal((await systemDb.one(`select count(*)::int n from auth_tokens where user_id=$1 and type='verify_email'`, [user.id])).n, 0, "the code replaces the verification link at sign-up");
+    assert.equal((await systemDb.one(`select count(*)::int n from email_logs where to_email=$1 and template='customer_welcome'`, [emails[5]])).n, 0, "no welcome before the address is proven");
+
+    const code = await emailedCode(emails[5]);
+    const storedPayload = (await systemDb.one<{ payload: Record<string, unknown> }>(
+      `select payload from auth_tokens where user_id = $1 and type = 'signup_otp'`,
+      [user.id],
+    )).payload;
+    assert(typeof storedPayload.code_hash === "string", "the token stores a hash of the code");
+    assert(!JSON.stringify(storedPayload).includes(code), "the stored token never holds the plaintext code");
+
+    const submitCode = async (value: string, html = created.text, cookie = challengePair) => {
+      const data = form(html, 'input[name="code"]');
+      data.set("code", value);
+      return http("/login", data, cookie);
+    };
+
+    const wrongCode = code === "000000" ? "111111" : "000000";
+    const rejected = await submitCode(wrongCode);
+    assert.equal(rejected.status, 200);
+    assert(rejected.text.includes("Incorrect code"), rejected.text.slice(-400));
+    assert.equal(session(rejected.headers), undefined, "a wrong code must not issue a session");
+    assert.equal((await systemDb.one<{ email_verified_at: string | null }>(`select email_verified_at from users where id=$1`, [user.id])).email_verified_at, null);
+
+    const verified = await submitCode(code);
+    assert.equal(verified.status, 303, verified.text.slice(-400));
+    assert(verified.headers.location!.startsWith("/welcome"), verified.headers.location);
+    assert(verified.headers.location!.includes(encodeURIComponent("/checkout?store=fixture")), "a safe next survives the code step");
+    const newSession = session(verified.headers); assert(newSession, "the session is written only now");
+    assert.equal(rawCookie(verified.headers, "ivh_signup_otp")?.split(";")[0], "ivh_signup_otp=", "the spent challenge cookie is cleared");
+    assert.notEqual((await systemDb.one<{ email_verified_at: string | null }>(`select email_verified_at from users where id=$1`, [user.id])).email_verified_at, null, "the address is marked verified");
+    assert.notEqual((await systemDb.one<{ used_at: string | null }>(`select used_at from auth_tokens where user_id=$1 and type='signup_otp'`, [user.id])).used_at, null, "the code is spent");
+    assert.equal((await systemDb.one(`select count(*)::int n from email_logs where to_email=$1 and template='customer_welcome'`, [emails[5]])).n, 1, "the welcome follows the proof");
+
+    const replay = await submitCode(code);
+    assert.equal(replay.status, 200);
+    assert(replay.text.includes("expired"), "a spent challenge cannot verify twice");
+    assert.equal(session(replay.headers), undefined);
+
+    const sessionPair = newSession.split(";")[0];
+    const welcome = await http(verified.headers.location!, undefined, sessionPair);
+    assert.equal(welcome.status, 200);
+    assert(welcome.text.includes("Welcome to"), welcome.text.slice(-400));
+    assert(welcome.text.includes("Email confirmed"));
+    assert(welcome.text.includes(emails[5]), "the welcome names the address that was just proven");
+    const dashboard = await http("/account?welcome=1", undefined, sessionPair);
+    assert.equal(dashboard.status, 200);
+    assert(dashboard.text.includes("Your email address is confirmed"), "the greeting follows them to the dashboard");
+
     const duplicate = await http("/login", signupData());
     assert.equal(duplicate.status, 200); assert(duplicate.text.includes("already exists"));
     assert.equal((await systemDb.one(`select count(*)::int n from users where email=$1`, [emails[5]])).n, 1);
-    console.log("PASS: real flip-side registration, server-enforced confirmation/password/terms, hashed password, customer profile, verification token and duplicate-email protection");
+    console.log("PASS: real flip-side registration stops at a one-time code — no session, no welcome and no verified flag until the right code is entered, then a session, a spent single-use code, the welcome email and the dashboard greeting; a wrong code and a replay are both refused");
 
     const legacy = await http("/register/customer");
     assert.equal(legacy.status, 200);
@@ -151,8 +229,17 @@ async function main() {
     for (const [key, value] of Object.entries({ fullName: "Legacy Local Account", email: emails[6], phone: "08031234567", password, acceptTerms: "on", next: "//attacker.example" })) legacyData.set(key, value);
     assert.equal(legacyData.has("confirmPassword"), false);
     const legacyCreated = await http("/register/customer", legacyData);
-    assert.equal(legacyCreated.status, 303); assert.equal(legacyCreated.headers.location, "/account");
-    assert(/max-age=2592000/i.test(session(legacyCreated.headers)!), "other account-creation flows retain their existing cookie default");
+    assert.equal(legacyCreated.status, 200, legacyCreated.text.slice(-400));
+    assert.equal(session(legacyCreated.headers), undefined, "the standalone form is gated the same way");
+    assert(legacyCreated.text.includes("Verification code"));
+    const legacyChallenge = cookiePair(legacyCreated.headers, "ivh_signup_otp");
+    assert(legacyChallenge);
+    const legacyCodeForm = form(legacyCreated.text, 'input[name="code"]');
+    legacyCodeForm.set("code", await emailedCode(emails[6]));
+    const legacyVerified = await http("/register/customer", legacyCodeForm, legacyChallenge);
+    assert.equal(legacyVerified.status, 303, legacyVerified.text.slice(-400));
+    assert.equal(legacyVerified.headers.location, "/welcome", "an unsafe next (//attacker.example) is dropped, not carried through the code step");
+    assert(/max-age=2592000/i.test(session(legacyVerified.headers)!), "other account-creation flows retain their existing cookie default");
 
     const forgot = await http("/forgot-password");
     assert.equal(forgot.status, 200); assert(!forgot.text.includes('data-login-design="neumorphic"'));
@@ -172,7 +259,7 @@ async function main() {
     assert(resetNotice.text.includes("Password updated. Sign in with your new password."));
     assert.equal((await submitLogin(emails[0], {}, password)).status, 200, "old password stops working");
     assert.equal((await submitLogin(emails[0], {}, newPassword)).status, 303, "new password signs into the redesigned login");
-    console.log("PASS: unchanged standalone registration, safe legacy redirects, password-reset request/token/consumption/new-password login and reset-success notice");
+    console.log("PASS: standalone registration gated by the same code, safe legacy redirects, password-reset request/token/consumption/new-password login and reset-success notice");
   } finally {
     await withSystem(async (db) => {
       const users = await db.query<{ id: string }>(`select id from users where email=any($1::text[])`, [emails]);

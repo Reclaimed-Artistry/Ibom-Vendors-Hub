@@ -64,6 +64,8 @@ interface RenderedEmail {
   rows?: Array<[string, string]>;
   cta?: { label: string; href: string };
   footnote?: string;
+  /** Rendered large and centred, for a code the reader has to retype by hand. */
+  code?: string;
 }
 
 const BRAND = {
@@ -148,6 +150,14 @@ function template(name: string, data: EmailData): RenderedEmail {
         intro: `Hi ${data.name ?? "there"}, welcome to Ibom Vendors Hub. Confirm your email address to secure your account and receive order updates.`,
         cta: { label: "Verify my email", href: data.link ?? site },
         footnote: "This link expires in 24 hours. If you did not create an account you can safely ignore this email.",
+      };
+    case "signup_otp":
+      return {
+        subject: `${data.code ?? "Your code"} is your Ibom Vendors Hub verification code`,
+        heading: "Confirm your email address",
+        intro: `Hi ${data.name ?? "there"}, enter this code to confirm that ${data.email ?? "this email address"} belongs to you and finish creating your Ibom Vendors Hub account.`,
+        code: data.code,
+        footnote: `The code expires in ${data.expiresAt ?? "10 minutes"}. If you did not create an account, ignore this email and nothing will be activated.`,
       };
     case "reset_password":
       return {
@@ -687,6 +697,15 @@ function layout(content: RenderedEmail) {
       </table>`
     : "";
 
+  // A verification code is read off a phone and retyped on a laptop, so it gets
+  // its own high-contrast block rather than hiding in a table cell.
+  const code = content.code
+    ? `<div style="margin:22px 0;padding:18px 12px;background:${BRAND.surface};border:1px dashed #cbd5e1;border-radius:12px;text-align:center">
+          <p style="margin:0 0 8px;color:${BRAND.muted};font-size:12px;letter-spacing:.06em;text-transform:uppercase">Your verification code</p>
+          <p style="margin:0;color:${BRAND.ink};font-size:34px;line-height:1.1;font-weight:700;letter-spacing:.28em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${esc(content.code)}</p>
+        </div>`
+    : "";
+
   const cta = content.cta
     ? `<a href="${esc(content.cta.href)}" style="display:inline-block;margin-top:20px;background:${BRAND.teal};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600;font-size:14px">${esc(content.cta.label)}</a>`
     : "";
@@ -704,6 +723,7 @@ function layout(content: RenderedEmail) {
         <tr><td style="padding:32px 28px">
           <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:${BRAND.ink}">${esc(content.heading)}</h1>
           <p style="margin:0;color:#334155;font-size:15px;line-height:1.65">${esc(content.intro)}</p>
+          ${code}
           ${rows}
           ${cta}
           ${content.footnote ? `<p style="margin:22px 0 0;color:${BRAND.muted};font-size:12px;line-height:1.6">${esc(content.footnote)}</p>` : ""}
@@ -721,6 +741,7 @@ function layout(content: RenderedEmail) {
     content.heading,
     "",
     content.intro,
+    content.code ? `\nYour verification code: ${content.code}` : "",
     ...(content.rows ?? []).map(([label, value]) => `${label}: ${value}`),
     content.cta ? `\n${content.cta.label}: ${content.cta.href}` : "",
     content.footnote ? `\n${content.footnote}` : "",

@@ -16,10 +16,27 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { systemDb, withSystem } from "@/lib/db";
+import type { SessionUser } from "@/lib/types";
 import { logActivity } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import { getSettings, mailProvider, url } from "@/lib/settings";
 import { registerCustomer, registerVendor } from "@/lib/stores";
+import {
+  OTP_LENGTH,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  OTP_TTL_MINUTES,
+  clearSignupOtpCookie,
+  consumeSignupOtp,
+  createSignupOtp,
+  findPendingSignup,
+  isValidOtpFormat,
+  maskEmail,
+  otpCodeMatches,
+  registerOtpFailure,
+  rotateSignupOtp,
+  setSignupOtpCookie,
+} from "@/lib/otp";
 import { uploadImage, uploadVerificationDocument } from "@/lib/storage";
 import { AKWA_IBOM_STATE } from "@/lib/akwa-ibom";
 import {
@@ -36,6 +53,13 @@ export interface ActionState {
   message?: string;
   fieldErrors?: Record<string, string>;
   link?: string;
+  /**
+   * Set once the account exists and the one-time-code challenge is open. The
+   * form swaps to the code step; no session cookie has been set at this point.
+   */
+  otpPending?: { email: string; maskedEmail: string; name: string };
+  /** Dev only, and only when no mail provider is configured to deliver the code. */
+  otpCode?: string;
 }
 
 // Reading NEXT_PUBLIC_DEV_EMAIL_LINKS alone is not enough — the flag may only
@@ -252,25 +276,191 @@ export async function registerCustomerAction(_prev: ActionState, formData: FormD
   if (!parsed.success) {
     return { error: "Please fix the highlighted fields", fieldErrors: formatIssues(parsed.error) };
   }
+  const email = parsed.data.email.trim().toLowerCase();
+  const name = parsed.data.fullName.trim();
+
+  // Checked before the account exists, so this form cannot be used to fire a
+  // stream of codes at one inbox.
+  const sendLimit = rateLimit(`signup-otp:${email}`, 5, 600_000);
+  if (!sendLimit.allowed) {
+    return { error: "Too many attempts for this email address. Please wait a few minutes and try again." };
+  }
+
   try {
     const result = await registerCustomer(parsed.data);
-    const token = await createSessionToken({
-      sub: result.userId,
-      email: parsed.data.email.trim().toLowerCase(),
-      role: "customer",
-      name: parsed.data.fullName.trim(),
+    const next = safeAuthNext(nextRaw) ?? null;
+    const { challenge, code } = await createSignupOtp({ userId: result.userId, email, name, next });
+    await setSignupOtpCookie(challenge);
+
+    // The account now exists but is deliberately not signed in. Access is granted
+    // by verifySignupOtpAction and only on a correct code.
+    const delivery = await sendSignupOtpEmail({ to: email, name, code, userId: result.userId });
+    await logActivity({
+      actorId: result.userId,
+      actorRole: "customer",
+      action: "auth.signup_otp_sent",
+      entityType: "user",
+      entityId: result.userId,
     });
-    await setSessionCookie(token);
-    revalidatePath("/", "layout");
-    if (safeAuthNext(nextRaw)) {
-      redirect(safeAuthNext(nextRaw)!);
+
+    if (!delivery.delivered && !(await devLinks())) {
+      return {
+        error: delivery.reason,
+        otpPending: { email, maskedEmail: maskEmail(email), name },
+      };
     }
-    const verify = (await devLinks()) ? `?verify=${result.verificationToken}` : "";
-    redirect(`/account${verify}`);
+
+    return {
+      message: `We sent a ${OTP_LENGTH}-digit code to ${maskEmail(email)}.`,
+      otpPending: { email, maskedEmail: maskEmail(email), name },
+      otpCode: (await devLinks()) ? code : undefined,
+    };
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
     return { error: error instanceof Error ? error.message : "Registration failed" };
   }
+}
+
+/**
+ * Sends the code and reports honestly whether it left the building. A failed
+ * send must not be presented as a sent one: the person would wait for an email
+ * that is never coming, with no idea why.
+ */
+async function sendSignupOtpEmail(input: { to: string; name: string; code: string; userId: string }) {
+  const result = await sendEmail({
+    to: input.to,
+    template: "signup_otp",
+    data: { name: input.name, email: input.to, code: input.code, expiresAt: `${OTP_TTL_MINUTES} minutes` },
+    // Keyed on the code, not the challenge: a resend keeps the same challenge but
+    // rotates the code, and a challenge-keyed dedupe would swallow the new one.
+    dedupeKey: `signup-otp:${input.userId}:${input.code}`,
+  });
+  if (!result.skipped && !("error" in result)) return { delivered: true as const, reason: "" };
+  const reason = result.skipped && result.reason === "no-provider"
+    ? "We could not send the code because no email provider is configured on this deployment."
+    : "We could not deliver the code to that address just now. Use “Resend code” to try again, or contact support@ibomvendorshub.com.";
+  return { delivered: false as const, reason };
+}
+
+/**
+ * Second half of a non-Google sign-up: the code has to be right before the
+ * session cookie is written, the address is marked verified, and the person is
+ * welcomed in. Google sign-in never comes through here.
+ */
+export async function verifySignupOtpAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const submitted = String(formData.get("code") ?? "").replace(/\s+/g, "");
+  const pending = await findPendingSignup();
+
+  if (!pending) {
+    // The account was created before the challenge, so the person is not stuck:
+    // they set a password a moment ago and password sign-in is unaffected.
+    return {
+      error:
+        "This verification session has expired. Your account was created — sign in with your password to continue, or register again with a different email address.",
+    };
+  }
+  if (!isValidOtpFormat(submitted)) {
+    return { error: `Enter the ${OTP_LENGTH}-digit code from your email.`, otpPending: pendingState(pending) };
+  }
+  if (!otpCodeMatches(submitted, pending.codeHash)) {
+    const attemptsLeft = await registerOtpFailure(pending);
+    if (attemptsLeft === null) {
+      return {
+        error: "That code was entered incorrectly too many times and is no longer valid. Request a new code.",
+        otpPending: pendingState(pending),
+      };
+    }
+    return {
+      error: `Incorrect code. ${OTP_MAX_ATTEMPTS - attemptsLeft} of ${OTP_MAX_ATTEMPTS} attempts remaining.`,
+      otpPending: pendingState(pending),
+    };
+  }
+
+  const user = await systemDb.maybeOne<{ id: string; email: string; full_name: string; role: SessionUser["role"]; status: string }>(
+    `select id, email, full_name, role, status from users where id = $1`,
+    [pending.userId],
+  );
+  if (!user || user.status !== "active") {
+    return { error: "This account is not active. Please contact support." };
+  }
+
+  await consumeSignupOtp(pending);
+  await systemDb.execute(`update users set email_verified_at = now() where id = $1`, [user.id]);
+  await logActivity({
+    actorId: user.id,
+    actorRole: user.role,
+    action: "auth.email_verified",
+    entityType: "user",
+    entityId: user.id,
+  });
+
+  const token = await createSessionToken({
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+    name: user.full_name,
+  });
+  await setSessionCookie(token);
+  await clearSignupOtpCookie();
+  revalidatePath("/", "layout");
+
+  // The welcome is earned by the code, not by the form submission: this is the
+  // first email this address has ever received from us.
+  await sendEmail({
+    to: user.email,
+    template: "customer_welcome",
+    data: { name: user.full_name },
+    dedupeKey: `customer-welcome:${user.id}`,
+  });
+
+  const next = safeAuthNext(pending.next ?? "") ?? null;
+  redirect(next ? `/welcome?next=${encodeURIComponent(next)}` : "/welcome");
+}
+
+/** Issues a replacement code for the same pending sign-up, subject to a cooldown. */
+export async function resendSignupOtpAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const pending = await findPendingSignup();
+  if (!pending) {
+    return { error: "This verification session has expired. Sign in with your password, or register again." };
+  }
+  const limit = rateLimit(`signup-otp-resend:${pending.email}`, 5, 600_000);
+  if (!limit.allowed) {
+    return { error: "Too many codes requested. Please wait a few minutes and try again.", otpPending: pendingState(pending) };
+  }
+
+  const code = await rotateSignupOtp(pending);
+  if (code === null) {
+    return {
+      error: `Please wait ${OTP_RESEND_COOLDOWN_SECONDS} seconds before requesting another code.`,
+      otpPending: pendingState(pending),
+    };
+  }
+
+  const delivery = await sendSignupOtpEmail({
+    to: pending.email,
+    name: pending.name,
+    code,
+    userId: pending.userId,
+  });
+  await logActivity({
+    actorId: pending.userId,
+    actorRole: "customer",
+    action: "auth.signup_otp_resent",
+    entityType: "user",
+    entityId: pending.userId,
+  });
+
+  return delivery.delivered || (await devLinks())
+    ? {
+        message: `We sent a new ${OTP_LENGTH}-digit code to ${maskEmail(pending.email)}.`,
+        otpPending: pendingState(pending),
+        otpCode: (await devLinks()) ? code : undefined,
+      }
+    : { error: delivery.reason, otpPending: pendingState(pending) };
+}
+
+function pendingState(pending: { email: string; name: string }): ActionState["otpPending"] {
+  return { email: pending.email, maskedEmail: maskEmail(pending.email), name: pending.name };
 }
 
 export async function forgotPasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

@@ -16,6 +16,7 @@ import { AKWA_IBOM_LGAS, AKWA_IBOM_STATE, NIGERIAN_BANKS, PROOF_OF_RESIDENCE_TYP
 import { getCategoryBookingProfile, isArtisanCategorySlug } from "@/lib/artisan-bookings";
 import { Alert, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SignupOtpForm } from "@/components/otp-form";
 import type { StoreCategory } from "@/lib/types";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -775,6 +776,19 @@ export function CustomerRegisterForm({ next }: { next?: string }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  // The account exists now, but the person is not in it yet: the code step has to
+  // be passed before a session is written. Swapping the whole form keeps the
+  // details out of reach, so they cannot be edited mid-verification.
+  if (state?.otpPending) {
+    return (
+      <SignupOtpForm
+        maskedEmail={state.otpPending.maskedEmail}
+        name={state.otpPending.name}
+        devCode={state.otpCode}
+      />
+    );
+  }
 
   return (
     <form action={action} className="space-y-4">

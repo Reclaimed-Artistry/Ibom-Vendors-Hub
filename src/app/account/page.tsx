@@ -4,12 +4,17 @@ import { ArrowRight, Bell, CalendarClock, FileText, Package, Star, Store, Wallet
 import { requireUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { formatMoney, formatDate, timeAgo } from "@/lib/utils";
-import { ButtonLink, Card, CardHeader, EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/ui";
+import { Alert, ButtonLink, Card, CardHeader, EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { LoanRepaymentCard } from "./loan-repayment-card";
 
 export const metadata: Metadata = { title: "Account overview · Ibom Vendors Hub" };
 
-export default async function AccountOverviewPage() {
+export default async function AccountOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ welcome?: string }>;
+}) {
+  const { welcome } = await searchParams;
   const user = await requireUser(["customer", "vendor", "admin", "super_admin"]);
   const [stats, orders, bookings, notifications, activeLoan] = await Promise.all([
     systemDb.maybeOne<{ orders: number; spend: number; reviews: number; quotes: number }>(
@@ -91,6 +96,14 @@ export default async function AccountOverviewPage() {
           </div>
         }
       />
+
+      {welcome ? (
+        <Alert tone="success" title="Welcome to Ibom Vendors Hub">
+          Your email address is confirmed, so order updates and receipts will reach you. Track your
+          orders, quotations and bookings here — and when you are ready to sell, opening a storefront
+          is absolutely free.
+        </Alert>
+      ) : null}
 
       {user.role === "customer" ? (
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 via-white to-emerald-50/70 p-5 sm:flex-row sm:items-center">

@@ -1180,8 +1180,8 @@ async function main() {
     packageJson.indexOf("tsx scripts/test-loan-repayments.ts && next build") > -1,
     "the guard runs before `next build` rather than after it, so a failure stops the artifact",
   );
-  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:compliance && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-constraints-e2e && npm run test:loan-transfer-e2e && npm run test:loan-minimisation-e2e && npm run test:db"',
-    "`npm test` includes the guard and all four database walks, ahead of the database checks that need seeded stores");
+  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:compliance && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-constraints-e2e && npm run test:loan-transfer-e2e && npm run test:loan-minimisation-e2e && npm run test:signup-otp && npm run test:db"',
+    "`npm test` includes the guard and all five database walks, ahead of the database checks that need seeded stores");
 
   /**
    * The database-level walk of the reminder job is deliberately NOT in `build`
@@ -1196,6 +1196,17 @@ async function main() {
     "the database-level bank-transfer test has its own npm script");
   has(packageJson, '"test:loan-constraints-e2e": "tsx scripts/test-loan-constraints-e2e.ts"',
     "the constraint-divergence test has its own npm script");
+  has(packageJson, '"test:signup-otp": "tsx scripts/test-signup-otp.ts"',
+    "the signup one-time-code test has its own npm script");
+  check(
+    packageJson.indexOf("test:loan-minimisation-e2e && npm run test:signup-otp") > 0
+      && packageJson.indexOf("test:signup-otp && npm run test:db") > 0,
+    "the signup code walk runs with the other database suites and before the seeded-store checks",
+  );
+  check(
+    !/"(?:build|vercel-build)": "[^"]*signup-otp/.test(packageJson),
+    "the signup code walk needs a database, so it must never gate a build or a deployment",
+  );
   check(
     packageJson.indexOf("test:loan-constraints-e2e && npm run test:loan-transfer-e2e") > 0,
     "the constraint repair is validated before the flow that depends on it",
