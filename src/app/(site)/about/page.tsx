@@ -74,7 +74,7 @@ export default async function AboutPage() {
               ["Electronics & household shops", "Display specifications, brand warranty notes, variants, and real-time inventory."],
               ["Skilled artisans & trades", "Collect site-readiness checklists upfront for electricians, solar technicians, plumbers, and carpenters."],
               ["Real estate agents", "List verified properties for rent or sale with scheduled inspection windows and transparent inspection fees."],
-              ["Working-capital MSME loans", "Partnering with Money Steward to provide verified businesses 1 to 12 month loans at 10% monthly reducing balance."],
+              ["Working-capital MSME loans", "Partnering with Money Steward to provide verified businesses 1 to 12 month loans at a flat 10% monthly rate on the amount approved (a nominal 120% APR)."],
             ].map(([title, copy]) => (
               <li key={title} className="flex items-start gap-2.5 rounded-xl border border-ink-100 p-4">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-700" />

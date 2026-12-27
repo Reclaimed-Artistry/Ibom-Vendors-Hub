@@ -28,7 +28,7 @@ export function ListingMedia({ src, mimeType, alt, className, player = false, au
   return <div className={cn("relative overflow-hidden bg-ink-50", player && kind !== "image" && "flex flex-col", className)}>
     <div className={cn("relative size-full", player && kind !== "image" && "min-h-0 flex-1")}>
     {kind === "image" ? failed
-      ? <span role="img" aria-label={alt} className="flex size-full items-center justify-center text-ink-300"><ImageIcon className="size-10" /></span>
+      ? <span role="img" aria-label={alt} className="flex size-full items-center justify-center text-ink-400"><ImageIcon className="size-10" /></span>
       : <Image src={src} alt={alt} loading="lazy" className="size-full object-cover" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" onError={() => setFailed(true)} />
       : kind === "video" ? <>
         {!failed ? <video key={src} ref={videoRef} src={src} controls={player} muted={autoPlayInView || !player} playsInline loop={!player && autoPlayInView}

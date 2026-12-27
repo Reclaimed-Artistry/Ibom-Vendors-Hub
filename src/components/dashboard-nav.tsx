@@ -87,7 +87,7 @@ export function DashboardNav({ items, compact = false }: { items: DashboardNavIt
             {item.locked ? (
               <Lock className="size-3.5 shrink-0 text-red-500" aria-label="Locked until renewal" />
             ) : item.badge ? (
-              <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">{item.badge}</span>
+              <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-semibold text-white">{item.badge}</span>
             ) : null}
           </Link>
         );

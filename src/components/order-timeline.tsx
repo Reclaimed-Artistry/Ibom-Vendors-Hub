@@ -41,10 +41,10 @@ export function OrderTimeline({
               className={cn(
                 "relative z-10 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border-2",
                 done
-                  ? "border-brand-600 bg-brand-600 text-white"
+                  ? "border-brand-700 bg-brand-700 text-white"
                   : active
                     ? "border-brand-600 bg-white text-brand-700"
-                    : "border-ink-200 bg-white text-ink-300",
+                    : "border-ink-200 bg-white text-ink-400",
                 cancelled && active && "border-red-500 bg-red-500 text-white",
               )}
             >

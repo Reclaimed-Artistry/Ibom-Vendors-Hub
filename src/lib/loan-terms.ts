@@ -49,7 +49,7 @@ export const LOAN_TERMS_SECTIONS: LoanTermSection[] = [
     number: "5",
     title: "Interest Rate, Tenure & Repayment Structures",
     paragraphs: [
-      "Approved facilities run for a tenure of 1 to 12 months at a fixed interest rate of 10% per month calculated on the approved loan principal (Monthly Interest = Approved Principal × 10%; Total Interest = Monthly Interest × Duration in Months; Total Repayable = Approved Principal + Total Interest). Your preferred repayment cadence (Weekly, Bi-weekly, or Monthly) is recorded at application.",
+      "Approved facilities run for a tenure of 1 to 12 months at a fixed interest rate of 10% per month calculated on the approved loan principal (Monthly Interest = Approved Principal × 10%; Total Interest = Monthly Interest × Duration in Months; Total Repayable = Approved Principal + Total Interest). The rate is flat, not reducing balance: monthly interest does not fall as you repay, so a ₦100,000 facility over 4 months accrues ₦10,000 every month and ₦140,000 in total. Expressed annually, 10% per month flat is a nominal APR of 120%, and the effective annual cost is higher because interest is charged on the full original principal for the whole term. Your preferred repayment cadence (Weekly, Bi-weekly, or Monthly) is recorded at application and changes when you pay, not how much interest accrues.",
     ],
     bullets: [
       "Pure Loan: Total repayable (Approved Principal + Total Interest) is divided into equal monthly instalments across the approved tenure (for example, ₦100,000 approved over 4 months accrues ₦10,000/month interest, totalling ₦140,000 payable in 4 equal instalments of ₦35,000).",

@@ -25,11 +25,25 @@ export async function runMigrations(connectionString?: string) {
       [file],
     );
     if (rows.length) continue;
-    // Files carry their own begin/commit for manual psql use; strip them so the
-    // whole file plus its bookkeeping row commit atomically here.
+    /**
+     * Files carry their own begin/commit for manual psql use; strip them so the
+     * whole file plus its bookkeeping row commit atomically here.
+     *
+     * The strip has to be global and multiline, matching the keyword wherever it
+     * sits on its own line. Anchoring it to the start and end of the file — the
+     * way this used to read — silently failed on both ends for most of the
+     * directory: these files open with a block of comments, so `^begin;` never
+     * matched, and the two that close with a comment footer never matched
+     * `commit;$` either. A surviving `begin;` is only a Postgres warning, but a
+     * surviving `commit;` commits THIS transaction in the middle of the file.
+     * Everything after it, including the `schema_migrations` row that records the
+     * migration as applied, then runs outside any transaction: an interruption
+     * between the two leaves the schema changed and the migration permanently
+     * unrecorded. Stripping both keywords on their own line anywhere in the file
+     * is what makes the wrapper atomic rather than accidentally so.
+     */
     const sql = readFileSync(path.join(dir, file), "utf8")
-      .replace(/^\s*begin\s*;\s*/i, "")
-      .replace(/\s*commit\s*;\s*$/i, "");
+      .replace(/^\s*(?:begin|commit)\s*;\s*$/gim, "");
     console.log(`→ applying ${file}`);
     try {
       await client.query("begin");

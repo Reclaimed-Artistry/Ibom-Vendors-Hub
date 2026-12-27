@@ -1,4 +1,5 @@
 import { cleanupExpiredProductMedia } from "@/lib/vendor-media-storage";
+import { prunePageVisits } from "@/lib/visit-analytics";
 import { recoverAdminNotificationEmails } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { runSubscriptionMaintenance } from "@/lib/subscriptions";
@@ -11,7 +12,8 @@ export const maxDuration = 60;
 
 /**
  * Scheduled platform maintenance: subscription expiry enforcement and
- * reminders, loan instalment reminders, retry of failed emails. Protect with
+ * reminders, loan instalment reminders, retry of failed emails, visit-statistics
+ * retention. Protect with
  * CRON_SECRET (Authorization: Bearer <secret>) — Vercel Cron sends this header
  * automatically when configured.
  *
@@ -46,7 +48,15 @@ async function handle(request: Request) {
   const adminEmailRecovery = await recoverAdminNotificationEmails();
   const emailRetry = await retryFailedEmails(30);
   const mediaCleanup = await cleanupExpiredProductMedia().catch(() => ({ retry: true }));
-  return NextResponse.json({ ok: true, ...summary, loanReminders, emailRetry, adminEmailRecovery, mediaCleanup, ranAt: new Date().toISOString() });
+  // Visit statistics have a published 90-day retention window (Privacy Policy
+  // section 8, Cookie Policy section 4). Deleting here rather than on insert
+  // means the promise holds even if the beacon changes shape. A failure is
+  // caught: retention is not important enough to abort the rest of the run.
+  const visitPrune = await prunePageVisits().catch((error) => ({
+    deleted: 0,
+    error: error instanceof Error ? error.message : String(error),
+  }));
+  return NextResponse.json({ ok: true, ...summary, loanReminders, emailRetry, adminEmailRecovery, mediaCleanup, visitPrune, ranAt: new Date().toISOString() });
 }
 
 export async function GET(request: Request) {

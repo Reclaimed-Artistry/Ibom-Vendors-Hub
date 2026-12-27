@@ -528,7 +528,7 @@ export function ChristmasFooterGreeting() {
     >
       <div className="container-page text-center">
         <p className="text-xs font-medium leading-5 text-ink-800">
-          <Sparkles className="mr-1.5 inline-block size-3.5 align-[-2px] text-gold-600" aria-hidden="true" />
+          <Sparkles className="mr-1.5 inline-block size-3.5 align-[-2px] text-gold-700" aria-hidden="true" />
           Wishing all Akwa Ibom vendors &amp; shoppers a joyful{" "}
           <strong className="font-semibold text-brand-900">Merry Christmas</strong> and a prosperous New Year!
         </p>

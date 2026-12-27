@@ -121,7 +121,7 @@ export function LoginExperience({
   }
 
   return (
-    <main className="ivh-login" aria-labelledby={mode === "login" ? "login-heading" : "signup-heading"} data-login-design="neumorphic">
+    <main id="main-content" tabIndex={-1} className="ivh-login" aria-labelledby={mode === "login" ? "login-heading" : "signup-heading"} data-login-design="neumorphic">
       <div className="ivh-login__background" aria-hidden="true">
         <span className="ivh-login__bg-circle ivh-login__bg-circle--one" />
         <span className="ivh-login__bg-circle ivh-login__bg-circle--two" />

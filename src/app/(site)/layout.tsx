@@ -10,7 +10,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <SiteHeader />
       <ChristmasBanner variant="marketplace" />
       <CustomerAnnouncements />
-      <main className="min-w-0 flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
       <SiteFooter />
       <CartDrawer />
       <ChristmasSnowfall />

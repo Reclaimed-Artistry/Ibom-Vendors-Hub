@@ -341,6 +341,24 @@ export interface PlatformSettingsValues {
   loanRepaymentBankName: string;
   loanRepaymentAccountName: string;
   loanRepaymentAccountNumber: string;
+  /**
+   * Registered business identity, from migration 0050. All optional: the footer
+   * publishes only what is filled in, and nothing here is pre-populated with a
+   * guess. See the note above the section in the form itself.
+   */
+  registeredBusinessName: string;
+  registrationNumber: string;
+  registeredAddress: string;
+  taxIdentificationNumber: string;
+  lendingLicenceNumber: string;
+  lendingLicenceAuthority: string;
+  fccpcRegistrationNumber: string;
+  dataProtectionOfficer: string;
+  /** The four legal documents, editable so a lawyer's revision needs no deploy. */
+  termsMarkdown: string;
+  privacyMarkdown: string;
+  cookiePolicyMarkdown: string;
+  refundPolicyMarkdown: string;
 }
 
 export function PlatformSettingsForm({ values }: { values: PlatformSettingsValues }) {
@@ -420,6 +438,67 @@ export function PlatformSettingsForm({ values }: { values: PlatformSettingsValue
           Digits only, no spaces or dashes. A wrong account number here sends real repayments to the
           wrong place, so check it against the bank app before saving.
         </p>
+      </div>
+      <div className="space-y-3 rounded-xl border border-ink-100 p-3">
+        <div>
+          <p className="text-sm font-semibold text-ink-900">Registered business details</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Published in the footer so a customer can see who they are contracting with before they
+            pay or apply for a loan. <strong className="font-semibold text-ink-700">Enter only
+            details that are actually true and on the certificate.</strong> Every field is optional:
+            one left blank is simply not shown, whereas a plausible-looking RC number or street
+            address that is not real would publish false registration details on a site that takes
+            loan applications. If the platform lends at interest, the money lender&apos;s licence
+            number is the one that matters most — either it exists and belongs here, or lending
+            should not be advertised.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Registered company name" htmlFor="registeredBusinessName" hint="The legal entity, which is often not the trading name above.">
+            <input id="registeredBusinessName" name="registeredBusinessName" className="input" defaultValue={values.registeredBusinessName} placeholder="Leave blank if not yet registered" />
+          </Field>
+          <Field label="CAC registration number" htmlFor="registrationNumber" hint="RC or BN number, exactly as printed on the certificate.">
+            <input id="registrationNumber" name="registrationNumber" className="input font-mono" defaultValue={values.registrationNumber} placeholder="RC 0000000" />
+          </Field>
+          <Field label="Registered address" htmlFor="registeredAddress" hint="A street address, not a PO box — the one on the certificate.">
+            <input id="registeredAddress" name="registeredAddress" className="input" defaultValue={values.registeredAddress} />
+          </Field>
+          <Field label="Tax ID (TIN)" htmlFor="taxIdentificationNumber">
+            <input id="taxIdentificationNumber" name="taxIdentificationNumber" className="input font-mono" defaultValue={values.taxIdentificationNumber} />
+          </Field>
+          <Field label="Money lender's licence number" htmlFor="lendingLicenceNumber" hint="State-issued licence authorising lending at interest.">
+            <input id="lendingLicenceNumber" name="lendingLicenceNumber" className="input font-mono" defaultValue={values.lendingLicenceNumber} />
+          </Field>
+          <Field label="Licence issued by" htmlFor="lendingLicenceAuthority" hint="For example the state Ministry of Justice.">
+            <input id="lendingLicenceAuthority" name="lendingLicenceAuthority" className="input" defaultValue={values.lendingLicenceAuthority} />
+          </Field>
+          <Field label="FCCPC registration number" htmlFor="fccpcRegistrationNumber" hint="Digital-lender registration with the Federal Competition and Consumer Protection Commission.">
+            <input id="fccpcRegistrationNumber" name="fccpcRegistrationNumber" className="input font-mono" defaultValue={values.fccpcRegistrationNumber} />
+          </Field>
+          <Field label="Data protection contact" htmlFor="dataProtectionOfficer" hint="Where someone sends a data request under the NDPA 2023. A role and an email address.">
+            <input id="dataProtectionOfficer" name="dataProtectionOfficer" className="input" defaultValue={values.dataProtectionOfficer} placeholder="privacy@ibomvendorshub.com" />
+          </Field>
+        </div>
+      </div>
+      <div className="space-y-3 rounded-xl border border-ink-100 p-3">
+        <div>
+          <p className="text-sm font-semibold text-ink-900">Legal documents</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Leave a box empty to keep publishing the built-in document. A saved copy replaces it
+            only once it is at least 800 characters long, so a half-written draft can never go live
+            over a complete policy. Have a lawyer review anything you paste in here.
+          </p>
+        </div>
+        {([
+          ["termsMarkdown", "Terms of service"],
+          ["privacyMarkdown", "Privacy policy"],
+          ["cookiePolicyMarkdown", "Cookie policy"],
+          ["refundPolicyMarkdown", "Refund and cancellation policy"],
+        ] as const).map(([name, label]) => (
+          <Field key={name} label={label} htmlFor={name} hint="Markdown. Empty keeps the built-in document.">
+            <textarea id={name} name={name} rows={5} className="input font-mono text-xs" defaultValue={values[name]} />
+          </Field>
+        ))}
       </div>
       <div className="grid gap-2 rounded-xl border border-ink-100 p-3 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="requireApproval" defaultChecked={values.requireApproval} className="size-4 rounded border-ink-300" /> Require vendor approval</label>

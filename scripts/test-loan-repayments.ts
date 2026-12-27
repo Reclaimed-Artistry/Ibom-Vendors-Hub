@@ -1172,16 +1172,16 @@ async function main() {
   const packageJson = read("package.json");
   has(packageJson, '"test:loan-repayments": "tsx scripts/test-loan-repayments.ts"',
     "the guard has its own npm script");
-  has(packageJson, '"build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build"',
+  has(packageJson, '"build": "tsx scripts/test-adsense.ts && tsx scripts/test-compliance.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build"',
     "`npm run build` runs the guard before it produces an artifact");
-  has(packageJson, '"vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build"',
+  has(packageJson, '"vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap-admin.ts && tsx scripts/test-adsense.ts && tsx scripts/test-compliance.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && next build"',
     "the Vercel build runs the guard, so no deployment can ship without it");
   check(
     packageJson.indexOf("tsx scripts/test-loan-repayments.ts && next build") > -1,
     "the guard runs before `next build` rather than after it, so a failure stops the artifact",
   );
-  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-constraints-e2e && npm run test:loan-transfer-e2e && npm run test:db"',
-    "`npm test` includes the guard and all three database walks, ahead of the database checks that need seeded stores");
+  has(packageJson, '"test": "npm run typecheck && npm run test:adsense && npm run test:compliance && npm run test:content && npm run test:loan-repayments && npm run test:loan-e2e && npm run test:loan-constraints-e2e && npm run test:loan-transfer-e2e && npm run test:loan-minimisation-e2e && npm run test:db"',
+    "`npm test` includes the guard and all four database walks, ahead of the database checks that need seeded stores");
 
   /**
    * The database-level walk of the reminder job is deliberately NOT in `build`
@@ -1209,20 +1209,45 @@ async function main() {
     "the test records why a PGlite-only run could never have caught this");
   /**
    * The validator reads a migration file and runs it, so it must strip the file's
-   * own transaction control. Anchoring that strip to the start of the file — the
-   * way migrate.ts does — silently fails on a file that opens with comments: the
-   * opening keyword survives, the closing one is removed, and the migration runs
-   * in a transaction nobody commits. Reads on the same pooled connection still
-   * see the repair, every assertion passes, and the work is rolled back at exit.
-   * That is a test green for the wrong reason, which is worse than a red one.
+   * own transaction control. Anchoring that strip to the start of the file
+   * silently fails on a file that opens with comments: the opening keyword
+   * survives, the closing one is removed, and the migration runs in a transaction
+   * nobody commits. Reads on the same pooled connection still see the repair,
+   * every assertion passes, and the work is rolled back at exit. That is a test
+   * green for the wrong reason, which is worse than a red one. `migrate.ts`
+   * shipped this bug for real; see the assertion on it just below.
    */
   has(constraintsE2e, '.replace(/^\\s*(?:begin|commit)\\s*;\\s*$/gim, "");',
     "the validator strips the migration's transaction keywords wherever they sit in the file, not only at the top, so it cannot pass on a rolled-back repair");
+  /**
+   * `vercel-build` runs `scripts/migrate.ts` against production on every deploy,
+   * so its transaction handling is production behaviour and not test scaffolding.
+   *
+   * Its strip used to be anchored — `^begin;` at the start of the file, `commit;$`
+   * at the end. Nearly every migration opens with a comment block, so the opening
+   * keyword survived (harmless: Postgres only warns). But 0033 and 0049 also close
+   * with a comment footer, so their `commit;` was not at end-of-file and survived
+   * too — and a surviving inner COMMIT ends the wrapper transaction in the middle
+   * of the file. The `schema_migrations` row that records the migration as applied
+   * is then inserted outside any transaction. Interrupt the deploy between those
+   * two and the schema is changed while the migration stays permanently unrecorded.
+   *
+   * Asserting the shape of the regex rather than its effect, because the effect is
+   * invisible on a machine where the deploy happens to finish.
+   */
+  const migrate = read("scripts/migrate.ts");
+  has(migrate, '.replace(/^\\s*(?:begin|commit)\\s*;\\s*$/gim, "");',
+    "migrate.ts strips both transaction keywords globally, so an inner commit cannot end the wrapper transaction before the bookkeeping row is written");
+  hasNot(migrate, '.replace(/^\\s*begin\\s*;\\s*/i, "")',
+    "the start-anchored strip is gone: it never matched a file that opens with comments");
+  hasNot(migrate, '.replace(/\\s*commit\\s*;\\s*$/i, "")',
+    "and so is the end-anchored one: it never matched a file that closes with a comment footer");
+
   has(constraintsE2e, "the database is left with the six-state check",
     "and it restores the constraint at the end, so a failure here cannot surface as an unrelated insert violation in the next test");
   check(
-    packageJson.indexOf("test:loan-transfer-e2e && npm run test:db") > 0,
-    "the bank-transfer walk runs before test:db, which fails on unseeded local stores and would mask its result",
+    packageJson.indexOf("test:loan-transfer-e2e && npm run test:loan-minimisation-e2e") > 0,
+    "the bank-transfer walk runs before the minimisation walk, which is itself before test:db — test:db fails on unseeded local stores and would mask every result after it",
   );
   const transferE2e = read("scripts/test-loan-transfer-e2e.ts");
   has(transferE2e, "startLoanTransferSession(", "the database-level test drives the real session opener");
@@ -1238,7 +1263,7 @@ async function main() {
     "it proves a credit larger than the loan's remaining balance is refused");
   has(transferE2e, "at \u20a6220,000 \u2014 not the flat \u20a620,000 monthly figure",
     "it proves the locked amount follows the plan's balloon instalment, not the flat monthly figure");
-  hasNot(packageJson, '"build": "tsx scripts/test-adsense.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && npm run test:loan-e2e',
+  hasNot(packageJson, '"build": "tsx scripts/test-adsense.ts && tsx scripts/test-compliance.ts && tsx scripts/test-content-quality.ts && tsx scripts/test-loan-repayments.ts && npm run test:loan-e2e',
     "the build gate stays filesystem-only, so it cannot fail on an unreachable database");
   const e2e = read("scripts/test-loan-reminders-e2e.ts");
   check(e2e.length > 0, "the database-level reminder test is present");

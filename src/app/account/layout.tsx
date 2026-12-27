@@ -36,7 +36,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
     <div className="flex min-h-screen w-full max-w-full flex-col bg-ink-50">
       <LiveDashboard />
       <SiteHeader />
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6 lg:px-8">
           <aside className="hidden w-60 shrink-0 lg:block">
             <div className="sticky top-24 space-y-4">
@@ -86,7 +86,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
               <Link href="/account/notifications" className="btn btn-ghost btn-sm relative shrink-0" aria-label="Notifications">
                 <Bell className="size-4" />
                 {unread?.count ? (
-                  <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                  <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
                     {unread.count > 9 ? "9+" : unread.count}
                   </span>
                 ) : null}

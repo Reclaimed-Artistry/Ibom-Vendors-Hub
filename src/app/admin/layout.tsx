@@ -145,7 +145,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <Link href="/admin/notifications" className="btn btn-ghost btn-sm relative" aria-label="Notifications">
                 <Bell className="size-4" />
                 {unread?.count ? (
-                  <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                  <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
                     {unread.count > 9 ? "9+" : unread.count}
                   </span>
                 ) : null}
@@ -156,7 +156,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </Link>
             </div>
           </header>
-          <main className="pb-12">{children}</main>
+          <main id="main-content" tabIndex={-1} className="pb-12">{children}</main>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@ export interface LoanSuretyFields {
   title: string;
   full_name: string;
   family: string;
-  native_of: string;
+  native_of: string | null;
   lga: string;
   state: string;
   address: string;
@@ -16,10 +16,10 @@ export interface LoanSuretyFields {
   date_of_birth: string | null;
   vehicle_reg_no: string | null;
   occupation: string;
-  religion: string;
-  worship_with: string;
-  post_position: string;
-  church_address: string;
+  religion: string | null;
+  worship_with: string | null;
+  post_position: string | null;
+  church_address: string | null;
   passport_url: string | null;
 }
 
@@ -29,7 +29,7 @@ export interface FullLoanApplicationDetails {
   email: string | null;
   phone_1: string | null;
   phone_2: string | null;
-  native_of: string;
+  native_of: string | null;
   lga: string;
   state: string;
   residential_address: string;
@@ -38,10 +38,10 @@ export interface FullLoanApplicationDetails {
   date_of_birth: string | null;
   vehicle_reg_no: string | null;
   occupation: string;
-  religion: string;
-  worship_with: string;
-  post_position: string;
-  church_address: string;
+  religion: string | null;
+  worship_with: string | null;
+  post_position: string | null;
+  church_address: string | null;
   applicant_passport_url: string | null;
   loan_amount_figures: number;
   loan_amount_words: string;
@@ -64,7 +64,7 @@ export interface FullLoanApplicationDetails {
   surety1_title: string;
   surety1_full_name: string;
   surety1_family: string;
-  surety1_native_of: string;
+  surety1_native_of: string | null;
   surety1_lga: string;
   surety1_state: string;
   surety1_address: string;
@@ -75,16 +75,16 @@ export interface FullLoanApplicationDetails {
   surety1_date_of_birth: string | null;
   surety1_vehicle_reg_no: string | null;
   surety1_occupation: string;
-  surety1_religion: string;
-  surety1_worship_with: string;
-  surety1_post_position: string;
-  surety1_church_address: string;
+  surety1_religion: string | null;
+  surety1_worship_with: string | null;
+  surety1_post_position: string | null;
+  surety1_church_address: string | null;
   surety1_passport_url: string | null;
   // Surety 2
   surety2_title: string;
   surety2_full_name: string;
   surety2_family: string;
-  surety2_native_of: string;
+  surety2_native_of: string | null;
   surety2_lga: string;
   surety2_state: string;
   surety2_address: string;
@@ -95,10 +95,10 @@ export interface FullLoanApplicationDetails {
   surety2_date_of_birth: string | null;
   surety2_vehicle_reg_no: string | null;
   surety2_occupation: string;
-  surety2_religion: string;
-  surety2_worship_with: string;
-  surety2_post_position: string;
-  surety2_church_address: string;
+  surety2_religion: string | null;
+  surety2_worship_with: string | null;
+  surety2_post_position: string | null;
+  surety2_church_address: string | null;
   surety2_passport_url: string | null;
   // Disbursement bank account
   account_name: string | null;
@@ -214,7 +214,7 @@ function SuretyCard({
         <DetailTile label="Title" value={surety.title} />
         <DetailTile label="Full Name" value={surety.full_name} />
         <DetailTile label="Family Name" value={surety.family} />
-        <DetailTile label="Native of (Town)" value={surety.native_of} />
+        <DetailTile label="Native of (Town)" value={surety.native_of || "—"} />
         <DetailTile label="L.G.A." value={surety.lga} />
         <DetailTile label="State" value={surety.state} />
         <DetailTile label="Residential Address" value={surety.address} />
@@ -225,10 +225,10 @@ function SuretyCard({
         <DetailTile label="Date of Birth" value={formatDob(surety.date_of_birth)} />
         <DetailTile label="Vehicle Registration No." value={surety.vehicle_reg_no} />
         <DetailTile label="Occupation / Post" value={surety.occupation} />
-        <DetailTile label="Religion" value={surety.religion} />
-        <DetailTile label="Worship With" value={surety.worship_with} />
-        <DetailTile label="Post / Position" value={surety.post_position} />
-        <DetailTile label="Church Address" value={surety.church_address} />
+        <DetailTile label="Religion" value={surety.religion || "—"} />
+        <DetailTile label="Worship With" value={surety.worship_with || "—"} />
+        <DetailTile label="Post / Position" value={surety.post_position || "—"} />
+        <DetailTile label="Church Address" value={surety.church_address || "—"} />
       </div>
     </div>
   );
@@ -277,7 +277,7 @@ export function LoanApplicantDetailsCard({
         <DetailTile label="Phone Number (1)" value={app.phone_1} tel />
         <DetailTile label="Phone Number (2)" value={app.phone_2} tel />
         <DetailTile label="Email" value={app.email} mailto />
-        <DetailTile label="Native of (Town)" value={app.native_of} />
+        <DetailTile label="Native of (Town)" value={app.native_of || "—"} />
         <DetailTile label="L.G.A." value={app.lga} />
         <DetailTile label="State" value={app.state} />
         <DetailTile label="Residential Address" value={app.residential_address} />
@@ -286,10 +286,10 @@ export function LoanApplicantDetailsCard({
         <DetailTile label="Date of Birth" value={formatDob(app.date_of_birth)} />
         <DetailTile label="Vehicle Registration No." value={app.vehicle_reg_no} />
         <DetailTile label="Occupation / Post" value={app.occupation} />
-        <DetailTile label="Religion" value={app.religion} />
-        <DetailTile label="Worship With" value={app.worship_with} />
-        <DetailTile label="Post / Position" value={app.post_position} />
-        <DetailTile label="Church Address" value={app.church_address} />
+        <DetailTile label="Religion" value={app.religion || "—"} />
+        <DetailTile label="Worship With" value={app.worship_with || "—"} />
+        <DetailTile label="Post / Position" value={app.post_position || "—"} />
+        <DetailTile label="Church Address" value={app.church_address || "—"} />
       </div>
     </div>
   );

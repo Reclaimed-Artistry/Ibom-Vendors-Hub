@@ -14,7 +14,7 @@ interface LoanApplicationRow {
   email: string | null;
   phone_1: string | null;
   phone_2: string | null;
-  native_of: string;
+  native_of: string | null;
   lga: string;
   state: string;
   residential_address: string;
@@ -23,10 +23,10 @@ interface LoanApplicationRow {
   date_of_birth: string | null;
   vehicle_reg_no: string | null;
   occupation: string;
-  religion: string;
-  worship_with: string;
-  post_position: string;
-  church_address: string;
+  religion: string | null;
+  worship_with: string | null;
+  post_position: string | null;
+  church_address: string | null;
   applicant_passport_url: string | null;
   loan_amount_figures: number;
   loan_amount_words: string;
@@ -47,7 +47,7 @@ interface LoanApplicationRow {
   surety1_title: string;
   surety1_full_name: string;
   surety1_family: string;
-  surety1_native_of: string;
+  surety1_native_of: string | null;
   surety1_lga: string;
   surety1_state: string;
   surety1_address: string;
@@ -58,16 +58,16 @@ interface LoanApplicationRow {
   surety1_date_of_birth: string | null;
   surety1_vehicle_reg_no: string | null;
   surety1_occupation: string;
-  surety1_religion: string;
-  surety1_worship_with: string;
-  surety1_post_position: string;
-  surety1_church_address: string;
+  surety1_religion: string | null;
+  surety1_worship_with: string | null;
+  surety1_post_position: string | null;
+  surety1_church_address: string | null;
   surety1_passport_url: string | null;
   // Surety 2
   surety2_title: string;
   surety2_full_name: string;
   surety2_family: string;
-  surety2_native_of: string;
+  surety2_native_of: string | null;
   surety2_lga: string;
   surety2_state: string;
   surety2_address: string;
@@ -78,10 +78,10 @@ interface LoanApplicationRow {
   surety2_date_of_birth: string | null;
   surety2_vehicle_reg_no: string | null;
   surety2_occupation: string;
-  surety2_religion: string;
-  surety2_worship_with: string;
-  surety2_post_position: string;
-  surety2_church_address: string;
+  surety2_religion: string | null;
+  surety2_worship_with: string | null;
+  surety2_post_position: string | null;
+  surety2_church_address: string | null;
   surety2_passport_url: string | null;
   // Account details
   account_name: string | null;
@@ -228,7 +228,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Native of (Town)
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.native_of}
+                {app.native_of || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -300,7 +300,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Religion
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.religion}
+                {app.religion || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -308,7 +308,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Worship With
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.worship_with}
+                {app.worship_with || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -316,7 +316,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Post / Position
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.post_position}
+                {app.post_position || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -324,7 +324,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Church Address
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.church_address}
+                {app.church_address || "—"}
               </p>
             </div>
           </div>
@@ -526,7 +526,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Native of (Town)
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety1_native_of}
+                {app.surety1_native_of || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -614,7 +614,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Religion
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety1_religion}
+                {app.surety1_religion || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -622,7 +622,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Worship With
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety1_worship_with}
+                {app.surety1_worship_with || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -630,7 +630,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Post / Position
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety1_post_position}
+                {app.surety1_post_position || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -638,7 +638,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Church Address
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety1_church_address}
+                {app.surety1_church_address || "—"}
               </p>
             </div>
           </div>
@@ -690,7 +690,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Native of (Town)
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety2_native_of}
+                {app.surety2_native_of || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -778,7 +778,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Religion
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety2_religion}
+                {app.surety2_religion || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -786,7 +786,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Worship With
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety2_worship_with}
+                {app.surety2_worship_with || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -794,7 +794,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Post / Position
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety2_post_position}
+                {app.surety2_post_position || "—"}
               </p>
             </div>
             <div className="bg-ink-50 p-3 rounded-lg">
@@ -802,7 +802,7 @@ export function LoanAssessmentForm({ app }: { app: LoanApplicationRow }) {
                 Church Address
               </p>
               <p className="text-sm font-medium text-ink-900">
-                {app.surety2_church_address}
+                {app.surety2_church_address || "—"}
               </p>
             </div>
           </div>

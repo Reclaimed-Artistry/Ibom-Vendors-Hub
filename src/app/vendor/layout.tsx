@@ -160,7 +160,7 @@ export default async function VendorLayout({ children }: { children: React.React
                 <p className="truncate text-sm font-semibold text-ink-900">{store.name}</p>
                 <p className="truncate text-xs text-ink-500">
                   {storefrontUrl(store.slug)}
-                  <span className="text-ink-300"> · </span>
+                  <span className="text-ink-400"> · </span>
                   {user.email}
                 </p>
               </div>
@@ -179,7 +179,7 @@ export default async function VendorLayout({ children }: { children: React.React
                 <Link href="/vendor/notifications" className="btn btn-ghost btn-sm relative" aria-label="Notifications">
                   <Bell className="size-4" />
                   {unread?.count ? (
-                    <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                    <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
                       {unread.count > 9 ? "9+" : unread.count}
                     </span>
                   ) : null}
@@ -271,7 +271,7 @@ export default async function VendorLayout({ children }: { children: React.React
             ) : null}
           </div>
 
-          <main className="mt-4 pb-12">{children}</main>
+          <main id="main-content" tabIndex={-1} className="mt-4 pb-12">{children}</main>
         </div>
       </div>
     </div>
