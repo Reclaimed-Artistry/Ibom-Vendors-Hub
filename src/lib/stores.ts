@@ -594,22 +594,11 @@ export async function registerCustomer(input: RegisterCustomerInput) {
     return user.id;
   });
 
-  const { createAuthToken } = await import("@/lib/auth");
-  const token = await createAuthToken(userId, "verify_email", 60 * 24);
-  await sendEmail({
-    to: email,
-    template: "verify_email",
-    data: { name: input.fullName, link: url(`/verify-email?token=${token}`) },
-    dedupeKey: `verify:${userId}:${token.slice(0, 12)}`,
-  });
-  await sendEmail({
-    to: email,
-    template: "customer_welcome",
-    data: { name: input.fullName },
-    dedupeKey: `customer-welcome:${userId}`,
-  });
-
-  return { userId, verificationToken: token };
+  // No email is sent here on purpose. The account exists but is not usable yet:
+  // the caller starts a one-time-code challenge, and only a correct code proves
+  // this person reads this inbox. Welcoming them before that proof would tell
+  // them the address is theirs to use when nobody has checked.
+  return { userId };
 }
 
 export async function approveStore(storeId: string, adminId: string) {

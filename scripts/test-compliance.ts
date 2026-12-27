@@ -929,6 +929,183 @@ async function main() {
     "the compliance guard must not import the database — it gates vercel-build, where no database is reachable",
   );
 
+  // --- 16. A non-Google sign-up is not trusted until the code is right ------
+  // Registration used to create the account, write the session cookie, and email
+  // a verification *link* that nothing ever enforced — so any address could be
+  // claimed by whoever typed it, and the account worked immediately. Each
+  // assertion below is one way that gate could be quietly removed while the form
+  // still looks like it verifies something.
+  const authActions = read("src/app/actions/auth.ts");
+  const otpLib = read("src/lib/otp.ts");
+  const otpConfig = read("src/lib/otp-config.ts");
+  const otpForm = read("src/components/otp-form.tsx");
+  const storesLib = read("src/lib/stores.ts");
+  const googleCallback = read("src/app/auth/google/callback/route.ts");
+  const otpMigration = read("supabase/migrations/0051_signup_otp_tokens.sql");
+  const welcomePage = read("src/app/(auth)/welcome/page.tsx");
+
+  /** One top-level function body, so an assertion cannot be satisfied by a neighbouring one. */
+  const actionBody = (name: string) => {
+    const start = authActions.indexOf(`export async function ${name}(`);
+    assert.ok(start > -1, `${name} must exist in src/app/actions/auth.ts`);
+    const rest = authActions.slice(start);
+    const end = rest.search(/\n(?:export |function |\/\*\*)/);
+    return end === -1 ? rest : rest.slice(0, end);
+  };
+
+  const registerBody = actionBody("registerCustomerAction");
+  const verifyBody = actionBody("verifySignupOtpAction");
+
+  // Registration opens the challenge and grants nothing.
+  assert.match(registerBody, /createSignupOtp\(/, "registration must open a one-time-code challenge");
+  assert.match(
+    registerBody,
+    /setSignupOtpCookie\(/,
+    "the challenge must live in an httpOnly cookie — in the form it could be edited to point at somebody else's account",
+  );
+  assert.ok(
+    !/setSessionCookie\(/.test(registerBody),
+    "registration must not sign the person in: the account has to stay unusable until the code is entered",
+  );
+  assert.ok(
+    !/redirect\(/.test(registerBody),
+    "registration must return the code step instead of redirecting past it",
+  );
+  assert.ok(
+    !/customer_welcome/.test(registerBody),
+    "registration must not send the welcome email — that message tells someone an address is theirs to use before anybody has proven it",
+  );
+  assert.match(
+    authActions,
+    /otpCode: \(await devLinks\(\)\) \? code : undefined/,
+    "the plaintext code may reach the browser only when no mail provider exists to deliver it",
+  );
+
+  // Verification compares first and writes the session second — that order is the gate.
+  const comparedAt = verifyBody.indexOf("otpCodeMatches(");
+  const sessionAt = verifyBody.indexOf("setSessionCookie(");
+  assert.ok(comparedAt > -1, "the code must be compared on the server, not in the browser");
+  assert.ok(sessionAt > -1, "a correct code must produce a session");
+  assert.ok(
+    comparedAt < sessionAt,
+    "the session cookie must be written only after the code has been compared",
+  );
+  assert.match(verifyBody, /registerOtpFailure\(/, "a wrong code must be counted against the attempt limit");
+  assert.match(verifyBody, /consumeSignupOtp\(/, "a correct code must be spent so it cannot be replayed");
+  assert.match(verifyBody, /email_verified_at = now\(\)/, "a correct code must mark the address verified");
+  assert.match(verifyBody, /customer_welcome/, "the welcome must follow the proof, not precede it");
+  assert.match(
+    verifyBody,
+    /clearSignupOtpCookie\(/,
+    "the challenge cookie must be cleared once it has been spent",
+  );
+
+  // The code itself: hashed, uniform, constant-time, limited, cooled down.
+  assert.match(otpLib, /code_hash: hashSecret\(code\)/, "the row must store a hash of the code, never the code");
+  assert.ok(!otpLib.includes('"code"'), "the plaintext code must not be written into the token payload");
+  assert.match(otpLib, /crypto\.randomInt\(/, "the code must come from a uniform CSPRNG draw");
+  assert.ok(!otpLib.includes("Math.random"), "Math.random is not a secure source for a one-time code");
+  assert.match(
+    otpLib,
+    /crypto\.timingSafeEqual/,
+    "the comparison must not short-circuit, or the code leaks a digit at a time through timing",
+  );
+  assert.match(otpLib, /attempts >= OTP_MAX_ATTEMPTS/, "the attempt limit must be enforced where the code is checked");
+  assert.match(
+    otpLib,
+    /OTP_RESEND_COOLDOWN_SECONDS \* 1000/,
+    "a resend must be cooled down server-side, or the form is a mail bomb pointed at any inbox",
+  );
+
+  // Google is deliberately exempt: Google has already confirmed the address, so a
+  // code there would be friction without proof.
+  assert.ok(
+    !/otp/i.test(googleCallback),
+    "Google sign-in must not gain a code step — it would slow down the one flow that already proves the address",
+  );
+
+  // The browser must never be handed the server half of this.
+  for (const [name, source] of Object.entries({
+    "the code form": otpForm,
+    "the register page form": authForms,
+    "the login page sign-up tab": loginExperience,
+  })) {
+    assert.ok(
+      !/from "@\/lib\/otp"/.test(source),
+      `${name} must import @/lib/otp-config, not @/lib/otp — the latter drags next/headers, node:crypto and the database into the browser bundle`,
+    );
+  }
+  assert.ok(!/^import /m.test(otpConfig), "otp-config.ts must stay import-free to be safe in a client bundle");
+  assert.match(otpForm, /"use client"/, "the code form is a client component");
+  assert.match(
+    otpForm,
+    /autoComplete="one-time-code"/,
+    "the code input must ask the platform for the SMS/mail autofill, or people retype six digits by hand for no reason",
+  );
+
+  // Both non-Google sign-up surfaces must reach the code step, and the welcome
+  // that follows must not be public.
+  for (const [name, source] of Object.entries({
+    "the register page form": authForms,
+    "the login page sign-up tab": loginExperience,
+  })) {
+    assert.match(
+      source,
+      /<SignupOtpForm/,
+      `${name} must render the code step — a sign-up surface that skips it hands out an unverified account`,
+    );
+  }
+  // Presence alone is satisfied by dead code, so pin the condition that reaches it.
+  assert.match(
+    authForms,
+    /if \(state\?\.otpPending\) \{/,
+    "the register form must swap to the code step *because* a challenge is open, not unconditionally or never",
+  );
+  assert.match(
+    loginExperience,
+    /const awaitingCode = Boolean\(signupState\.otpPending\);/,
+    "the login page must derive its code step from the sign-up action's pending challenge",
+  );
+  assert.match(
+    loginExperience,
+    /\{awaitingCode \? \(\s*<SignupOtpForm/,
+    "the login page must render the code step when — and only when — a challenge is open",
+  );
+  assert.match(welcomePage, /requireUser\(/, "the welcome page must be reachable only once signed in");
+  const customerCreateStart = storesLib.indexOf("export async function registerCustomer(");
+  assert.ok(customerCreateStart > -1, "registerCustomer must still exist in src/lib/stores.ts");
+  const customerCreate = storesLib.slice(
+    customerCreateStart,
+    storesLib.indexOf("\nexport ", customerCreateStart + 1),
+  );
+  assert.ok(
+    !customerCreate.includes("customer_welcome"),
+    "creating the row must not send the welcome — that email is earned by a correct code",
+  );
+  assert.ok(
+    !customerCreate.includes("verify_email"),
+    "registration no longer issues a verification link; the code replaces it",
+  );
+
+  // The schema has to accept the new token type, and keep accepting the old ones.
+  assert.match(
+    otpMigration,
+    /drop constraint if exists auth_tokens_type_check/,
+    "the migration must drop the CHECK by its real name — a wrong name silently leaves the old constraint rejecting signup_otp",
+  );
+  // The type name also appears in the partial index and the prose, so searching
+  // the file for it proves nothing; read the constraint's own list instead.
+  const checkList = /add constraint auth_tokens_type_check\s+check \(type in \(([^)]*)\)\)/.exec(
+    otpMigration,
+  );
+  assert.ok(checkList, "the migration must re-add auth_tokens_type_check with an explicit list of types");
+  for (const type of ["verify_email", "reset_password", "email_change", "signup_otp"]) {
+    assert.ok(
+      checkList![1].includes(`'${type}'`),
+      `the widened CHECK must allow '${type}' — password resets and pre-existing verification links still depend on the first three`,
+    );
+  }
+
   console.log(
     "PASS: compliance guard — "
     + `${lightTextTokens.length} text tokens clear WCAG AA on ${LIGHT_SURFACES.length} light surfaces, `
@@ -941,6 +1118,7 @@ async function main() {
     + "all 15 sensitive loan fields are optional and consent-gated end to end, "
     + "the consent banner rejects before it accepts and gates telemetry in the browser and on the server, "
     + "the AdSense loader is still the only third-party script on the site, "
+    + "a non-Google sign-up is granted a session only after a hashed, constant-time-compared, attempt-limited code is entered, "
     + "and this guard is wired into build, vercel-build and test",
   );
 }

@@ -14,7 +14,8 @@ const COOKIE = "ivh_session_shared";
 const LEGACY_COOKIE = "ivh_session";
 const SESSION_DAYS = 30;
 
-async function isHttpsRequest(): Promise<boolean> {
+/** True when the current request arrived over HTTPS; used for cookie `secure` flags. */
+export async function isHttpsRequest(): Promise<boolean> {
   try {
     const h = await headers();
     const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();

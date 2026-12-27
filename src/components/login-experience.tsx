@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState, type ComponentProps, type 
 import { ArrowLeft, Eye, EyeOff, Loader2, LockKeyhole, Plus, UserRound } from "lucide-react";
 import { loginAction, registerCustomerAction, type ActionState } from "@/app/actions/auth";
 import { Logo } from "@/components/logo";
+import { SignupOtpForm } from "@/components/otp-form";
 import { safeAuthNext } from "@/lib/auth-navigation";
 
 const INITIAL_STATE: ActionState = {};
@@ -102,6 +103,9 @@ export function LoginExperience({
   const busy = signingIn || signingUp;
   const destination = safeAuthNext(next) ?? undefined;
   const signupHref = destination ? `/register/customer?next=${encodeURIComponent(destination)}` : "/register/customer";
+  // Set once the account row exists and a code is on its way. The signup panel
+  // becomes a code entry; no session cookie has been written at this point.
+  const awaitingCode = Boolean(signupState.otpPending);
 
   useEffect(() => {
     if (switched.current) (mode === "signup" ? signupHeading : loginHeading).current?.focus();
@@ -109,6 +113,9 @@ export function LoginExperience({
 
   function flip(value: "login" | "signup") {
     if (busy) return;
+    // Mid-verification the login panel is not an escape hatch: the account
+    // already exists, and flipping away would strand it with no session.
+    if (signupState.otpPending && value === "login") return;
     switched.current = true;
     setMode(value);
   }
@@ -200,8 +207,17 @@ export function LoginExperience({
             >
               <div className="ivh-login__emblem" aria-hidden="true"><UserRound size={31} strokeWidth={2.1} /></div>
               <h2 id="signup-heading" ref={signupHeading} tabIndex={-1} className="ivh-login__title">Create Account</h2>
-              <p className="ivh-login__subtitle">Start your journey with Ibom Vendors Hub</p>
-              <div className="ivh-login__google">{googleSignup}</div>
+              <p className="ivh-login__subtitle">
+                {awaitingCode ? "One last step — confirm your email address" : "Start your journey with Ibom Vendors Hub"}
+              </p>
+              {awaitingCode ? null : <div className="ivh-login__google">{googleSignup}</div>}
+              {awaitingCode ? (
+                <SignupOtpForm
+                  maskedEmail={signupState.otpPending?.maskedEmail ?? ""}
+                  name={signupState.otpPending?.name ?? ""}
+                  devCode={signupState.otpCode}
+                />
+              ) : (
               <form
                 action={signUp}
                 aria-label="Create account"
@@ -259,7 +275,11 @@ export function LoginExperience({
                   </button>
                 </fieldset>
               </form>
-              <p className="ivh-login__vendor">Want to sell instead? <Link href="/register">Create your free storefront</Link></p>
+              )}
+              {awaitingCode ? null : (
+                <p className="ivh-login__vendor">Want to sell instead? <Link href="/register">Create your free storefront</Link></p>
+              )}
+              {awaitingCode ? null : (
               <div className="ivh-login__switch-area">
                 <span>Already have an account?</span>
                 <button
@@ -269,6 +289,7 @@ export function LoginExperience({
                   <ArrowLeft size={22} aria-hidden="true" />
                 </button>
               </div>
+              )}
             </section>
           </div>
         </div>
