@@ -60,7 +60,7 @@ import {
 import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
 import { discoverableCategories } from "../src/lib/category-discovery";
-import { MARKETPLACE_GUIDES } from "../src/lib/guides";
+import { MARKETPLACE_GUIDES, featuredGuides } from "../src/lib/guides";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -164,6 +164,12 @@ const GUIDE_BODY_WORD_FLOOR: Record<string, number> = {
   "akwa-ibom-delivery-pickup-zones-guide": 338,
   "msme-business-loan-readiness-akwa-ibom": 282,
   "property-inspection-safety-guide-akwa-ibom": 335,
+  "how-delivery-pin-escrow-works-akwa-ibom": 780,
+  "vendor-payouts-and-balances-akwa-ibom": 740,
+  "writing-listing-descriptions-that-sell-akwa-ibom": 880,
+  "fixed-price-from-price-or-quotation-akwa-ibom": 655,
+  "photographing-products-with-your-phone-akwa-ibom": 790,
+  "order-status-stages-explained-akwa-ibom": 740,
 };
 
 /**
@@ -177,6 +183,12 @@ const GUIDE_TOTAL_WORD_FLOOR: Record<string, number> = {
   "akwa-ibom-delivery-pickup-zones-guide": 534,
   "msme-business-loan-readiness-akwa-ibom": 423,
   "property-inspection-safety-guide-akwa-ibom": 549,
+  "how-delivery-pin-escrow-works-akwa-ibom": 1100,
+  "vendor-payouts-and-balances-akwa-ibom": 1060,
+  "writing-listing-descriptions-that-sell-akwa-ibom": 1255,
+  "fixed-price-from-price-or-quotation-akwa-ibom": 1030,
+  "photographing-products-with-your-phone-akwa-ibom": 1150,
+  "order-status-stages-explained-akwa-ibom": 1095,
 };
 
 /** Minimum substance for one FAQ pair. */
@@ -522,8 +534,31 @@ async function main() {
     "the builder must write into the merchant's own description field, so they review and save it themselves");
 
   // --- the original editorial content must not be eroded ---------------------
-  assert.ok(MARKETPLACE_GUIDES.length >= 6,
-    `the guides library is the site's substantial original content; expected at least 6, found ${MARKETPLACE_GUIDES.length}`);
+  // Twelve guides, roughly ten thousand words, are what the www origin actually
+  // offers a reviewer in the way of original writing. AdSense rejected the site
+  // for low value content when the library was six guides deep; the count is
+  // pinned here so the remedy cannot quietly erode back to where it started.
+  assert.ok(MARKETPLACE_GUIDES.length >= 12,
+    `the guides library is the site's substantial original content; expected at least 12, found ${MARKETPLACE_GUIDES.length}`);
+
+  // Depth is worthless if nothing links to it. The homepage used to show the
+  // three oldest guides, so every guide written afterwards sat behind the
+  // /guides index; a reviewer starting at "/" never met the new writing.
+  const featured = featuredGuides(6);
+  assert.equal(featured.length, 6, "the homepage guide section should offer six cards");
+  const half = Math.ceil(MARKETPLACE_GUIDES.length / 2);
+  const olderHalf = new Set(MARKETPLACE_GUIDES.slice(0, half).map((guide) => guide.slug));
+  assert.ok(featured.some((guide) => olderHalf.has(guide.slug)),
+    "the homepage must still surface the library's established guides");
+  assert.ok(featured.some((guide) => !olderHalf.has(guide.slug)),
+    "the homepage must surface guides from the newer half too, not only its oldest entries");
+  assert.equal(new Set(featured.map((guide) => guide.slug)).size, 6,
+    "the homepage cards must be six distinct guides");
+  const homepage = read("src/app/(site)/page.tsx");
+  assert.match(homepage, /featuredGuides\(6\)/,
+    "the homepage must select its guide cards through featuredGuides");
+  assert.ok(!/MARKETPLACE_GUIDES\.slice\(/.test(homepage),
+    "the homepage must not hardcode a slice of the guides array, which strands new guides behind /guides");
   assert.deepEqual(Object.keys(GUIDE_BODY_WORD_FLOOR).sort(), MARKETPLACE_GUIDES.map((guide) => guide.slug).sort(),
     "every guide needs a recorded word floor");
   assert.deepEqual(Object.keys(GUIDE_TOTAL_WORD_FLOOR).sort(), MARKETPLACE_GUIDES.map((guide) => guide.slug).sort(),

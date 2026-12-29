@@ -31,7 +31,10 @@ export async function generateMetadata({ params, searchParams }: {
     description: `Explore products and services from ${store.name} in ${store.city || "Akwa Ibom"}, Nigeria. View listing details, prices and ways to order or enquire.`,
     url: listingCanonical(storeUrl(store.slug, "/products"), { page: sp.category || sp.q ? undefined : sp.page }),
     image: store.cover_url || store.logo_url,
-    index: live && !sp.q && !sp.category,
+    // Page 1 only, so that the catalogue pages a crawler is invited to index are
+    // exactly the ones this store's sitemap lists. A second page of the same card
+    // grid adds no words of its own.
+    index: live && !sp.q && !sp.category && page === 1,
   });
 }
 

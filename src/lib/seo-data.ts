@@ -65,11 +65,6 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
                 where coalesce(p.marketplace_category_id, s.category_id) = c.id and p.is_available and store_is_live(s.id)) as product_count
          from store_categories c where c.is_active order by c.sort_order, c.slug`,
     );
-    const totals = await db.one<{ product_count: number; store_count: number }>(
-      `select (select count(*)::int from stores s where store_is_live(s.id)) as store_count,
-              (select count(*)::int from products p join stores s on s.id = p.store_id
-                where p.is_available and store_is_live(s.id)) as product_count`,
-    );
     const entries: MetadataRoute.Sitemap = [
       "/",
       "/browse",
@@ -84,18 +79,22 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       "/terms",
       "/privacy",
     ].map((path) => ({ url: siteUrl(path) }));
-    const addListingPages = (path: string, total: number, perPage: number, category?: string) => {
-      for (let page = category ? 1 : 2; page <= Math.ceil(total / perPage); page += 1) {
-        entries.push({ url: listingCanonical(siteUrl(path), { category, page: String(page) }) });
-      }
-    };
-    addListingPages("/browse", totals.product_count, 24);
-    addListingPages("/stores", totals.store_count, 12);
+    // Only the first page of each view is listed, which mirrors the robots
+    // decision in browse/page.tsx and stores/page.tsx. Paginated offsets used to
+    // be listed here and indexed there, but page 2 of a card grid carries no
+    // words that page 1 does not already carry, so it is near-duplicate padding
+    // rather than content — a reviewer counting "low value" pages finds them
+    // here first. The unfiltered page 1 is the bare `/browse` and `/stores`
+    // already listed above, so nothing is lost by not repeating them.
     for (const category of categories) {
       // Empty filters are not search landing pages. They enter automatically
       // when approved vendors/listings are published, and leave when offline.
-      addListingPages("/browse", category.product_count, 24, category.slug);
-      addListingPages("/stores", category.store_count, 12, category.slug);
+      if (category.product_count > 0) {
+        entries.push({ url: listingCanonical(siteUrl("/browse"), { category: category.slug }) });
+      }
+      if (category.store_count > 0) {
+        entries.push({ url: listingCanonical(siteUrl("/stores"), { category: category.slug }) });
+      }
     }
     return entries;
   });

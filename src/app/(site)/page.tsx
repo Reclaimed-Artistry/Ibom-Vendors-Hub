@@ -7,7 +7,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { StoreImage } from "@/components/store-image";
 import { FeaturedStoreCarousel } from "@/components/featured-store-carousel";
 import { ChristmasHeroDecor, ChristmasHolidayShowcase } from "@/components/christmas-theme";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
+import { festiveThemeEnabled } from "@/lib/seasonal";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -28,7 +28,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCategoriesWithCounts, getMarketplaceHighlights, searchMarketplace } from "@/lib/storefront";
 import { discoverableCategories } from "@/lib/category-discovery";
 import { getSettings } from "@/lib/settings";
-import { MARKETPLACE_GUIDES } from "@/lib/guides";
+import { featuredGuides } from "@/lib/guides";
 import { formatMoney, truncate } from "@/lib/utils";
 
 export const metadata = publicMetadata({
@@ -93,7 +93,7 @@ export default async function HomePage() {
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-brand-200">
                 <MapPin className="size-3.5" /> Akwa Ibom&apos;s own marketplace
               </span>
-              {CHRISTMAS_THEME_ENABLED ? (
+              {festiveThemeEnabled() ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-300/40 bg-gradient-to-r from-red-900/70 to-gold-600/35 px-3 py-1.5 text-xs font-semibold text-gold-100">
                   <span aria-hidden="true">✦</span> Holiday Season 2026
                 </span>
@@ -405,7 +405,13 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {MARKETPLACE_GUIDES.slice(0, 3).map((guide) => (
+            {/* Six rather than three: the grid is three columns, so this is two
+                clean rows, and the guides are the only substantial original
+                writing on this origin. `featuredGuides` spreads the six across
+                the whole library instead of showing its oldest entries, so a
+                reviewer who lands on the homepage is one click from recent
+                editorial depth rather than two. */}
+            {featuredGuides(6).map((guide) => (
               <article key={guide.slug} className="group card flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-6 transition-colors hover:border-brand-300">
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs">
