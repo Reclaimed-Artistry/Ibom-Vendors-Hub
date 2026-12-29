@@ -25,7 +25,7 @@ const faqs = [
   {
     question: "What can I sell or offer?",
     answer:
-      "You can list physical retail products, food menus, made-to-order fashion and footwear, bookable artisan trades, digital services, agriculture produce, and verified property inspections across 31 supported categories.",
+      "You can list physical retail products, food menus, made-to-order fashion and footwear, bookable artisan trades, digital and content-creation services, agriculture produce, and verified property inspections across 32 supported categories.",
   },
   {
     question: "Will my business have its own website address?",

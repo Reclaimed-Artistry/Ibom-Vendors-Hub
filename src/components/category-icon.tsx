@@ -1,4 +1,4 @@
-import { PartyPopper, Hotel, Truck, Blocks, GraduationCap, Printer, Car, Laptop, Wine, Package, House, Building2, ChefHat, Shirt, Footprints, MonitorSmartphone, Gem, Hammer, Zap, Droplets, PaintRoller, HardHat, Wrench, Sparkles, BriefcaseBusiness, ShoppingBasket, Sprout, Store, type LucideIcon } from "lucide-react";
+import { PartyPopper, Hotel, Truck, Blocks, GraduationCap, Printer, Car, Laptop, Wine, Package, House, Building2, ChefHat, Shirt, Footprints, MonitorSmartphone, Gem, Hammer, Zap, Droplets, PaintRoller, HardHat, Wrench, Sparkles, BriefcaseBusiness, ShoppingBasket, Sprout, Camera, Store, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   party: PartyPopper, hotel: Hotel, truck: Truck, basket: ShoppingBasket,
@@ -8,6 +8,7 @@ const ICONS: Record<string, LucideIcon> = {
   droplets: Droplets, paintbrush: PaintRoller, "hard-hat": HardHat,
   wrench: Wrench, scissors: Sparkles, briefcase: BriefcaseBusiness,
   "shopping-bag": ShoppingBasket, building: Building2, sprout: Sprout,
+  camera: Camera,
 };
 
 /** Decorative category artwork: layered enamel, metallic rim and engraved symbol. */

@@ -22,6 +22,25 @@ async function main() {
   const changeSelect = async (selector: string, value: string) => {
     await act(async () => { const select = query<HTMLSelectElement>(selector); select.value = value; select.dispatchEvent(new dom.window.Event("change",{bubbles:true})); });
   };
+  // Assigning `.value` alone is not typing. The guided form's description is a
+  // controlled field (`value={description}`), so React restores the state value on
+  // the next render and an un-dispatched edit silently vanishes — the assertion
+  // below then measured React's reset rather than the form's behaviour. The name
+  // field is uncontrolled (`defaultValue`), which is why only description failed.
+  const typeInto = async (selector: string, value: string) => {
+    await act(async () => {
+      const element = query<HTMLTextAreaElement | HTMLInputElement>(selector);
+      // React wraps the `value` property to dedupe change events, so a plain
+      // assignment updates its tracker too and the following input event looks like
+      // a no-op. Writing through the native prototype setter leaves the tracker on
+      // the previous value, so React sees a real keystroke and fires onChange.
+      const prototype = element instanceof dom.window.HTMLTextAreaElement
+        ? dom.window.HTMLTextAreaElement.prototype
+        : dom.window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(element, value);
+      element.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+  };
   const click = async (element: HTMLElement) => { await act(async () => element.click()); };
   const text = () => dom.window.document.body.textContent ?? "";
   const namedButtons = (label: string) => [...dom.window.document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes(label))!;
@@ -54,8 +73,8 @@ async function main() {
   await act(async () => root.render(<ProductForm {...props}/>));
   assert.equal(query<HTMLSelectElement>("#marketplaceCategoryId").value,fashion.id);
   assert.equal(query<HTMLSelectElement>("#offering").value,"Other");
-  query<HTMLTextAreaElement>("#guide-description").value="Unsaved description must survive a category change";
-  query<HTMLInputElement>("#guide-name").value="Unsaved listing name";
+  await typeInto("#guide-description","Unsaved description must survive a category change");
+  await typeInto("#guide-name","Unsaved listing name");
   await changeSelect("#marketplaceCategoryId",packaging.id);
   assert(text().includes("Branding & Packaging"));
   assert([...query<HTMLSelectElement>("#offering").options].some(option => /Custom boxes/.test(option.text)));

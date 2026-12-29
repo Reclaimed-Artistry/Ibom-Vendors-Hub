@@ -468,6 +468,20 @@ export const CATEGORY_GUIDES: Record<string, CategoryGuide> = {
     sellerNote:
       "Household goods retailers and home-accessory sellers can list dimensions, set contents and materials so shoppers buy the right item without a return.",
   },
+  "content-creation": {
+    intro:
+      "Content creators across Akwa Ibom who work phone-first: mobile photographers and videographers who shoot at your shop, market stall, salon or event, and editors who cut those clips into reels, product photos and social posts. This is content made to be published rather than studio portraits made to be printed, so a listing here should tell you exactly which files you end up holding.",
+    buyerChecklist: [
+      "Confirm the finished deliverables in numbers: how many edited photos, the video length and orientation, whether captions are written, and how many revision rounds are included.",
+      "Agree the shoot date, the location and how long the session runs, plus who pays transport if the creator travels outside their own town to reach you.",
+      "Ask to see recent work actually shot on a phone for a business like yours, since phone-first content looks different from studio or DSLR photography.",
+      "Settle file ownership before payment — whether you receive the unedited originals, and whether the creator may reuse the finished work in their own portfolio.",
+    ],
+    fulfilment:
+      "A booking starts as a request: the creator confirms your date, location and scope, and you agree the deliverables and the price before any deposit is paid. Editing-only work runs remotely — you send your raw files and receive the finished cut. Payment is held until the final files reach you and you enter your secret 6-digit Delivery PIN, so a draft you have not approved does not release the payout.",
+    sellerNote:
+      "Mobile photographers, videographers, editors and social content creators in Uyo, Ikot Ekpene, Eket and Oron can list shoot packages, reels and editing-only services with clear deliverables and turnaround times.",
+  },
 };
 
 /** Every slug covered by the editorial layer, for the coverage test. */

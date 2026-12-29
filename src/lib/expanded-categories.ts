@@ -81,4 +81,28 @@ export const EXPANDED_CATEGORIES: Record<string, CategoryDefinition> = {
     ],
     example: "Set of 3 stainless-steel cooking pots with lids, 2 L, 3 L and 5 L. New; price is per set. State size, material, colour, quantity and what is included. Add care instructions, and label safety or expiry details where relevant. Use your own price and available stock.",
   },
+  // Content Creation (migration 0052) is a service, so it uses the `service`
+  // feature profile: no cart, no stock, bookable by appointment and quotable for
+  // larger jobs. Every choice below resolves to "service" through selectionKind —
+  // none of them may contain the words that mark an offering as a shippable
+  // product (equipment, supplies, materials, spare part).
+  "content-creation": {
+    name: "Content Creation",
+    description: "Mobile photographers, videographers and editors who shoot and cut content for social media, online stores, events and brands. Phone-first coverage, reels, product content, and photo or video editing.",
+    icon: "camera",
+    features: service,
+    service: true,
+    choices: [
+      "Mobile photography",
+      "Mobile videography",
+      "Photo editing / retouching",
+      "Video editing / reels",
+      "Product content for online stores",
+      "Event & occasion coverage",
+      "Short-form social videos",
+      "Content planning & captions",
+      "Brand or business portrait session",
+    ],
+    example: "Two-hour mobile content session at your shop in Uyo: 20 edited photos and one 30-second vertical reel with captions, delivered within 48 hours. Two revision rounds included. Tell buyers what is shot, how many finished files they get, the turnaround and any transport charge outside your town.",
+  },
 };

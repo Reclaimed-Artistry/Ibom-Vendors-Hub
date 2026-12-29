@@ -685,6 +685,78 @@ export const CATEGORY_BOOKING_PROFILES: Record<string, CategoryBookingProfile> =
     confirmLabel: "I understand sessions are confidential, are not emergency crisis services, and I will attend or log in on time.",
     timeSlots: STUDIO_TIME_SLOTS,
   },
+
+  // Content Creation (migration 0052). Unlike the remote digital trades, a mobile
+  // shoot usually means the creator travels to the buyer's shop, venue or event,
+  // so the location is required rather than optional. Editing-only jobs are the
+  // exception, which is why the address field is worded to accept a file handover
+  // instead of a physical place, and "Editing Only (Remote Handover)" is one of
+  // the visit types.
+  "content-creation": {
+    isArtisan: false,
+    heading: "Book a Mobile Content Creator",
+    subtitle:
+      "Say what you need shot or edited, where, and by when, so the creator can confirm the date, the deliverables and the price.",
+    ctaLabel: "Request a shoot or edit",
+    paymentNote:
+      "A booking request is not a confirmed date. Agree the deliverables, revision rounds, shoot date and total price with the creator before paying any deposit.",
+    tradesCovered: [
+      "Mobile Photographers",
+      "Mobile Videographers",
+      "Photo Editors & Retouchers",
+      "Video Editors / Reels",
+      "Social Media Content Creators",
+      "Product Content for Online Stores",
+    ],
+    requirementsTitle: "Content Creation Booking Requirements",
+    requirements: [
+      "State what you need: a shoot on location, editing of files you already have, or both together.",
+      "Give the shoot date, the venue or shop address, and roughly how long you expect the session to run.",
+      "List the finished files you expect — number of edited photos, video length and orientation, captions, and revision rounds included.",
+      "Confirm who covers transport if the creator travels outside their own town, and whether any location or permit fee applies.",
+      "Share reference links or a moodboard you have permission to use. Never share passwords, one-time codes or bank login details.",
+    ],
+    requiresSiteAddress: true,
+    siteAddressLabel: "Where should the creator come, or how will the files be exchanged?",
+    siteAddressPlaceholder: "e.g. My shop at 12 Oron Road, Uyo — or — remote, I will send the files",
+    visitTypes: [
+      "On-Location Shoot",
+      "Studio or Shop Session",
+      "Event / Occasion Coverage",
+      "Editing Only (Remote Handover)",
+      "Ongoing Monthly Content",
+    ],
+    extraFields: [
+      {
+        key: "content_needed",
+        label: "What content do you need?",
+        type: "select",
+        options: [
+          "Mobile photography",
+          "Mobile videography",
+          "Photo editing / retouching",
+          "Video editing / reels",
+          "Photography + editing",
+          "Videography + editing",
+          "Ongoing social media content",
+        ],
+        required: true,
+      },
+      {
+        key: "finished_files",
+        label: "Finished files you expect",
+        type: "text",
+        placeholder: "e.g. 20 edited photos and one 30-second vertical reel with captions",
+        required: true,
+      },
+    ],
+    notesLabel: "Your brief, references or deadline",
+    notesPlaceholder:
+      "e.g. Launching a new product line on the 14th — need bright daytime shots of 8 items and one reel for Instagram…",
+    confirmLabel:
+      "I understand this is a request; the creator will confirm the date, the deliverables and the price with me.",
+    timeSlots: STUDIO_TIME_SLOTS,
+  },
 };
 
 const DEFAULT_BOOKING_PROFILE: CategoryBookingProfile = {
