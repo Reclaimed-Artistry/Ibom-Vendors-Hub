@@ -1,4 +1,4 @@
-/** Fresh migration chain, 0030 backfill and additive/idempotent 0032 household taxonomy. */
+/** Fresh migration chain, 0030 backfill, and additive/idempotent 0032 household and 0052 content-creation taxonomy. */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -62,6 +62,43 @@ async function main() {
     assert.deepEqual((await db.query(`select * from store_categories where slug<>'household-products' order by slug`)).rows,previousCategories,"existing category settings are untouched");
     assert.deepEqual(await snapshot(),before,"no inventory, recategorisation or changes to existing stores, media, sections, variants or orders");
     console.log("PASS: fresh chain through 0032, household definition/retail parity, stable category on replay and no invented stock or changes to existing data");
+
+    // 0052 Content Creation. Same contract as household — additive, idempotent and
+    // definition-parity — plus two things that only a service category can get
+    // wrong: workflow keys must be statuses the orders CHECK constraint already
+    // accepts, and the stage that releases the payout must be the one where the
+    // finished files land, not the draft.
+    const contentMigration="0052_content_creation_category.sql";
+    for(const filename of readdirSync(dir).filter(file=>file.endsWith(".sql")&&file>householdMigration&&file<contentMigration).sort()) await db.exec(readFileSync(`${dir}/${filename}`,"utf8"));
+    const beforeContent=(await db.query(`select * from store_categories order by slug`)).rows;
+    const beforeContentData=await snapshot();
+    const contentSql=readFileSync(`${dir}/${contentMigration}`,"utf8");
+    await db.exec(contentSql);
+    const creation=(await db.query<{id:string;slug:string;name:string;description:string;icon:string;features:Record<string,boolean>;attributes:Array<{key:string;type:string;label:string;options?:string[];required?:boolean}>;workflow:Array<{key:string;label:string}>;sort_order:number;is_active:boolean}>(`select * from store_categories where slug='content-creation'`)).rows[0];
+    assert(creation,"0052 creates the content creation category");
+    const creationDefinition=EXPANDED_CATEGORIES[creation.slug];
+    for(const key of ["name","description","icon","features"] as const) assert.deepEqual(creation[key],creationDefinition[key],`0052 ${key} matches the shipped definition`);
+    assert.equal(creation.sort_order,29,"sorts after every category that shipped before it");
+    assert.equal(creation.is_active,true);
+    assert.equal((await db.query(`select * from store_categories`)).rows.length,beforeContent.length+1,"adds exactly one category");
+    const allowedStatuses=["placed","awaiting_payment","payment_confirmed","accepted","rejected","awaiting_production","in_production","production_completed","ready_for_dispatch","preparing","ready_for_pickup","dispatched","delivered","in_service","completed","cancelled","refunded","expired"];
+    for(const stage of creation.workflow) assert(allowedStatuses.includes(stage.key),`workflow key '${stage.key}' is not an orders.status value`);
+    // The payout-release ordering, restated here so a reordered workflow fails even
+    // when the database-backed fulfilment suite is not the one running.
+    const readyIndex=creation.workflow.findIndex(stage=>stage.key==="production_completed");
+    const acceptedIndex=creation.workflow.findIndex(stage=>stage.key==="accepted");
+    const completedIndex=creation.workflow.findIndex(stage=>stage.key==="completed");
+    assert(readyIndex>-1,"the workflow needs a ready stage, which is where the Delivery PIN card appears");
+    assert(acceptedIndex===-1||readyIndex>acceptedIndex,"files cannot be ready for handover before the brief is confirmed");
+    assert(completedIndex===-1||completedIndex>readyIndex,"the project closes only after the finished files are handed over");
+    assert(!creation.workflow.some(stage=>stage.key==="awaiting_production"),"a shoot is booked and edited, not queued for a production run");
+    for(const attribute of creation.attributes) assert(["text","select","number","boolean","textarea"].includes(attribute.type),`attribute '${attribute.key}' has a type the listing form cannot render`);
+    for(const attribute of creation.attributes.filter(field=>field.type==="select")) assert((attribute.options?.length??0)>=2,`select '${attribute.key}' needs real options`);
+    await db.exec(contentSql);
+    assert.deepEqual((await db.query<{id:string}>(`select id from store_categories where slug='content-creation'`)).rows,[{id:creation.id}],"replay retains the same content creation ID and does not duplicate it");
+    assert.deepEqual((await db.query(`select * from store_categories where slug<>'content-creation' order by slug`)).rows,beforeContent,"existing category settings are untouched");
+    assert.deepEqual(await snapshot(),beforeContentData,"no inventory, recategorisation or changes to existing stores, media, sections, variants or orders");
+    console.log("PASS: fresh chain through 0052, content-creation definition parity, legal workflow statuses with the payout on final delivery, renderable attribute types, stable category on replay and no invented data");
   } finally {await db.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

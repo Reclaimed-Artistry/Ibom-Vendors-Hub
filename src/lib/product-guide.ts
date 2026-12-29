@@ -45,6 +45,14 @@ export function productQuestions(slug: string | null | undefined, selection: str
     {key:"deliverables",label:"What files or results will the buyer receive?",placeholder:"e.g. A 60-second edited video, MP4, with 2 revisions"},
     {key:"turnaround",label:"How soon can you deliver?",placeholder:"e.g. 3 working days after the brief and source files arrive"},
   ];
+  // Content Creation. These keys deliberately avoid the category's attribute keys
+  // (deliverables, turnaround, shoot_location …): the guided form binds both the
+  // questions and the optional-detail fields to the same `values` state, so a
+  // shared key would render the same answer twice on one screen.
+  if (slug === "content-creation") return [
+    {key:"shoot_or_edit",label:"What will be shot or edited, and where?",placeholder:"e.g. 20 product photos at my shop in Uyo, or edit my 60-second reel"},
+    {key:"finished_files",label:"Which finished files does the buyer get?",placeholder:"e.g. 15 edited photos plus one vertical MP4 with captions, 2 revision rounds"},
+  ];
   if (slug === "hotels-shortlets") return [{key:"stay_details",label:"Location, guest capacity and price basis",placeholder:"e.g. Uyo, 2 guests, price per night; dates must be confirmed"}];
   if (slug === "transport-logistics") return [{key:"route_capacity",label:"Which areas and load sizes do you cover?",placeholder:"e.g. Uyo local delivery, parcels up to 5 kg; request a route quote"}];
   if (slug === "events-rentals") return [{key:"rental_terms",label:"What does the price cover?",placeholder:"e.g. 50 chairs for one day; delivery separate; confirm event date first"}];

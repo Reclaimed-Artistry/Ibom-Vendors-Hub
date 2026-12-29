@@ -103,6 +103,7 @@ const ACTIVE_CATEGORY_SLUGS = [
   "branding-packaging",
   "private-tutor",
   "household-products",
+  "content-creation",
 ];
 
 /** Per-field minimum substance for one category page's editorial layer. */
@@ -149,6 +150,7 @@ const CATEGORY_COPY_FLOOR: Record<string, number> = {
   "branding-packaging": 999,
   "private-tutor": 938,
   "household-products": 923,
+  "content-creation": 1631,
 };
 
 /**
