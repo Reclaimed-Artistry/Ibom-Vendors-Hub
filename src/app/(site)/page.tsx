@@ -6,8 +6,6 @@ import { SmartSearch } from "@/components/smart-search";
 import { CategoryIcon } from "@/components/category-icon";
 import { StoreImage } from "@/components/store-image";
 import { FeaturedStoreCarousel } from "@/components/featured-store-carousel";
-import { ChristmasHeroDecor, ChristmasHolidayShowcase } from "@/components/christmas-theme";
-import { festiveThemeEnabled } from "@/lib/seasonal";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -73,7 +71,6 @@ export default async function HomePage() {
           <div className="absolute -bottom-48 left-1/4 size-[32rem] rounded-full bg-gold-600/25 blur-3xl" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(16,185,129,0.18),transparent_45%)]" />
         </div>
-        <ChristmasHeroDecor />
         <div className="container-page relative grid gap-12 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-24">
           <div>
             <div className="mb-6">
@@ -93,11 +90,6 @@ export default async function HomePage() {
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-brand-200">
                 <MapPin className="size-3.5" /> Akwa Ibom&apos;s own marketplace
               </span>
-              {festiveThemeEnabled() ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-300/40 bg-gradient-to-r from-red-900/70 to-gold-600/35 px-3 py-1.5 text-xs font-semibold text-gold-100">
-                  <span aria-hidden="true">✦</span> Holiday Season 2026
-                </span>
-              ) : null}
             </div>
             <h1 className="mt-6 font-display text-4xl leading-[1.05] text-white sm:text-5xl lg:text-6xl">
               Every business.
@@ -215,8 +207,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
-      <ChristmasHolidayShowcase />
 
       {/* Product discovery */}
       <section className="container-page py-14">
