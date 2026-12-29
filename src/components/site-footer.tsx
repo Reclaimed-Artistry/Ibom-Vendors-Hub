@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { ChristmasFooterGreeting } from "@/components/christmas-theme";
 import { CookieChoicesTrigger } from "@/components/cookie-consent";
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -133,7 +132,6 @@ export async function SiteFooter() {
           <p>Built for Akwa Ibom businesses · Powered by <span className="whitespace-nowrap">{settings.platform_name}</span></p>
         </div>
       </div>
-      <ChristmasFooterGreeting />
     </footer>
   );
 }
