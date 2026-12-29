@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Gift, Pause, Play, Sparkles, X } from "lucide-react";
-import { CHRISTMAS_GIFT_SHORTCUTS, CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
+import { CHRISTMAS_GIFT_SHORTCUTS, festiveThemeEnabled } from "@/lib/seasonal";
 
 const SNOW_STORAGE_KEY = "ivh_xmas_snow_paused";
 const BANNER_STORAGE_KEY = "ivh_xmas_banner_dismissed_2026";
@@ -39,7 +39,7 @@ function getChristmasCountdownLabel(): string {
  * Draped twinkling fairy light strand (`pointer-events-none`, `aria-hidden`).
  */
 export function ChristmasFairyLights({ className = "" }: { className?: string }) {
-  if (!CHRISTMAS_THEME_ENABLED) return null;
+  if (!festiveThemeEnabled()) return null;
   const bulbs = 24;
   return (
     <div
@@ -96,7 +96,7 @@ export function ChristmasSnowfall() {
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (!CHRISTMAS_THEME_ENABLED) return;
+    if (!festiveThemeEnabled()) return;
     try {
       setPaused(localStorage.getItem(SNOW_STORAGE_KEY) === "1");
     } catch {
@@ -114,7 +114,7 @@ export function ChristmasSnowfall() {
   }, []);
 
   useEffect(() => {
-    if (!CHRISTMAS_THEME_ENABLED || paused) return;
+    if (!festiveThemeEnabled() || paused) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -213,7 +213,7 @@ export function ChristmasSnowfall() {
     };
   }, [paused]);
 
-  if (!CHRISTMAS_THEME_ENABLED || paused) return null;
+  if (!festiveThemeEnabled() || paused) return null;
 
   return (
     <canvas
@@ -243,7 +243,7 @@ export function ChristmasBanner({
   const [countdown, setCountdown] = useState("Christmas 2026");
 
   useEffect(() => {
-    if (!CHRISTMAS_THEME_ENABLED) return;
+    if (!festiveThemeEnabled()) return;
     setCountdown(getChristmasCountdownLabel());
     try {
       setDismissed(sessionStorage.getItem(BANNER_STORAGE_KEY) === "1");
@@ -253,7 +253,7 @@ export function ChristmasBanner({
     }
   }, []);
 
-  if (!CHRISTMAS_THEME_ENABLED || dismissed) return null;
+  if (!festiveThemeEnabled() || dismissed) return null;
 
   const toggleSnow = () => {
     const next = !snowPaused;
@@ -369,7 +369,7 @@ export function ChristmasBanner({
  * Does not alter logo image files or metadata icons.
  */
 export function ChristmasLogoHat() {
-  if (!CHRISTMAS_THEME_ENABLED) return null;
+  if (!festiveThemeEnabled()) return null;
   return (
     <svg
       data-scroll-effects="off"
@@ -390,7 +390,7 @@ export function ChristmasLogoHat() {
  * Atmospheric Yuletide sparkles & hanging baubles inside the homepage dark hero.
  */
 export function ChristmasHeroDecor() {
-  if (!CHRISTMAS_THEME_ENABLED) return null;
+  if (!festiveThemeEnabled()) return null;
   return (
     <div
       data-scroll-effects="off"
@@ -444,7 +444,7 @@ export function ChristmasHeroDecor() {
  * Festive Holiday Gift & Celebration Finder strip for the homepage.
  */
 export function ChristmasHolidayShowcase() {
-  if (!CHRISTMAS_THEME_ENABLED) return null;
+  if (!festiveThemeEnabled()) return null;
 
   const accentClasses: Record<(typeof CHRISTMAS_GIFT_SHORTCUTS)[number]["accent"], string> = {
     crimson: "border-red-200/80 bg-gradient-to-br from-red-50 via-white to-amber-50/40 hover:border-red-300",
@@ -520,7 +520,7 @@ export function ChristmasHolidayShowcase() {
  * Festive holiday badge rendered cleanly in the footer when enabled.
  */
 export function ChristmasFooterGreeting() {
-  if (!CHRISTMAS_THEME_ENABLED) return null;
+  if (!festiveThemeEnabled()) return null;
   return (
     <div
       data-scroll-effects="off"

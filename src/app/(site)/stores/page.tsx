@@ -22,7 +22,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     title: `${sp.q ? `Vendor Search: ${seoDescription(sp.q, "", 50)}` : `${category?.name || "Verified Vendors"} in Akwa Ibom`}${page > 1 ? ` — Page ${page}` : ""} · Ibom Vendors Hub`,
     description: `Discover ${category ? `${category.name.toLowerCase()} businesses` : "verified local businesses"} in Uyo and across Akwa Ibom, Nigeria. Visit independent storefronts, explore catalogues and contact vendors.`,
     url: listingCanonical(siteUrl("/stores"), { ...sp, category: category?.slug }),
-    index: !sp.q && (!sp.category || Boolean(category && category.stocked_store_count > 0)),
+    // See the matching note in browse/page.tsx: only page 1 of a view, with no
+    // search term, is offered to the index, so the robots decision and the
+    // sitemap list the same URLs. `/stores` has no `kind` filter to exclude.
+    index: !sp.q && page === 1
+      && (!sp.category || Boolean(category && category.stocked_store_count > 0)),
   });
 }
 export const dynamic = "force-dynamic";

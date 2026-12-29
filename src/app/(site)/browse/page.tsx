@@ -26,7 +26,15 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     title: `${sp.q ? `Search: ${seoDescription(sp.q, "", 60)}` : `${subject} in Akwa Ibom`}${page > 1 ? ` — Page ${page}` : ""} · Ibom Vendors Hub`,
     description: category?.description || `Browse ${subject.toLowerCase()} from verified vendors in Uyo and across Akwa Ibom, Nigeria. Compare listings, visit local storefronts and contact vendors.`,
     url: listingCanonical(siteUrl("/browse"), { ...sp, category: category?.slug }),
-    index: !sp.q && (!sp.category || Boolean(category && category.product_count > 0)),
+    // Page 1 of a view is what the sitemap lists, so page 1 is what the index
+    // gets. Deeper pages are the same card grid with a different offset and no
+    // words of their own — exactly the near-duplicate padding a reviewer counts
+    // as low value — so they stay crawlable and browsable but unlisted. `kind`
+    // permutations are treated the same way for the same reason, which also
+    // brings the robots decision back into agreement with the sitemap, which
+    // never emitted a `kind` URL.
+    index: !sp.q && page === 1 && !sp.kind
+      && (!sp.category || Boolean(category && category.product_count > 0)),
   });
 }
 export const dynamic = "force-dynamic";
