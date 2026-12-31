@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "Admin · Ibom Vendors Hub", robots: 
 /** Paths that loan agents are allowed to access within /admin. */
 const LOAN_AGENT_ALLOWED_ADMIN_PATHS = [
   "/admin/loan-assessments",
+  "/admin/loan-repayments",
   "/admin/notifications",
 ];
 

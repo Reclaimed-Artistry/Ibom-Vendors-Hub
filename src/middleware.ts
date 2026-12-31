@@ -38,12 +38,23 @@ async function getSessionUser(request: NextRequest): Promise<{ email: string; ro
  * Loan agents (registered loan officers who are not super_admins) must only
  * access loan-related routes. Block them from all non-loan pages and
  * redirect to /agent/loans.
+ *
+ * Keep this in step with the officer's own navigation in
+ * `src/app/agent/layout.tsx`: every destination that nav advertises must appear
+ * here, or the officer is bounced away from a page they were just shown a badge
+ * for. `/agent/loan-repayments` was missing once, which made it impossible for
+ * the assigned officer to open a repayment receipt or confirm the payment even
+ * though the page, the receipt route and the review action were all correct.
+ * `scripts/test-loan-repayments.ts` §20 derives the nav from the layout and
+ * fails the build if the two lists drift apart again.
  */
 const LOAN_AGENT_ALLOWED_PATHS = [
   "/agent/loans",
   "/agent/loan-assessments",
+  "/agent/loan-repayments",
   "/agent/agents",
   "/admin/loan-assessments",
+  "/admin/loan-repayments",
   "/admin/loans",
   "/admin/notifications",
   "/login",
