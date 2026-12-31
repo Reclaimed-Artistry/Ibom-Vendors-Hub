@@ -6,6 +6,7 @@ import { InspectionBookingForm } from "@/components/inspection-forms";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getStoreProduct, resolveStore } from "@/lib/storefront";
+import { listingAltText } from "@/lib/listing-presentation";
 import { getSettings } from "@/lib/settings";
 import { storeBase } from "@/lib/storefront-base";
 import { getCurrentUser } from "@/lib/auth";
@@ -58,7 +59,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
       <div className="grid gap-6 lg:grid-cols-[0.75fr_1.25fr]">
         <div className="space-y-4">
           <Card className="overflow-hidden">
-            <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-facial.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="aspect-square w-full object-cover" />
+            <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-facial.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: store.name, categoryName: category?.name })} className="aspect-square w-full object-cover" />
             <div className="p-4">
               {category?.name ? (
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">{category.name}</p>

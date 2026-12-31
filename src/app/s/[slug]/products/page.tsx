@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { getStoreProducts, resolveStore } from "@/lib/storefront";
+import { listingAltText } from "@/lib/listing-presentation";
 import { storeBase } from "@/lib/storefront-base";
 import { withPublic } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -131,7 +132,7 @@ export default async function StoreProductsPage({
           {products.map((product) => (
             <Link key={product.id} href={directBooking(product, category) && product.is_available ? `${base}/book/${product.slug}` : `${base}/products/${product.slug}`} className="group card overflow-hidden">
               <div className="relative aspect-[4/3] overflow-hidden bg-ink-100">
-                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: store.name, categoryName: category?.name })} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 {!product.is_available ? (
                   <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-xs font-bold uppercase tracking-wide text-ink-700">Unavailable</span>
                 ) : null}

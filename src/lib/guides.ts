@@ -990,3 +990,54 @@ export function featuredGuides(limit: number): MarketplaceGuide[] {
 export function getGuideBySlug(slug: string): MarketplaceGuide | undefined {
   return MARKETPLACE_GUIDES.find((g) => g.slug === slug);
 }
+
+/**
+ * The buyer-facing guides that apply to one storefront or listing.
+ *
+ * The guide library is the only substantial original prose this site owns —
+ * twelve articles, roughly ten thousand words, written for this marketplace.
+ * Until now it was reachable only from the homepage, /guides and the category
+ * filter panels, so a reviewer or a crawler who arrived on a listing page (the
+ * page Google actually indexes) had no path to any of it. Every listing and
+ * storefront page was a dead end for the site's best content.
+ *
+ * These are chosen by what the page is actually about rather than rotated at
+ * random, because a link that does not apply is worth less than no link: a
+ * property storefront gets the inspection-and-fee guide, an artisan gets the
+ * hiring checklist, and everything gets the Delivery PIN escrow guide, since
+ * that is the protection this marketplace promises on every order. Merchant-
+ * facing guides (payouts, photography, writing descriptions) are deliberately
+ * excluded — a shopper reading a listing page is not the audience for them.
+ *
+ * Deterministic for a given context, so a page's outbound links do not change
+ * between crawls.
+ */
+export interface BuyerGuideContext {
+  /** Property listings, where inspection fees and verification are the risk. */
+  property?: boolean;
+  /** Artisan and site-visit trades, where hiring carefully is the risk. */
+  artisan?: boolean;
+  /** Anything priced by quotation rather than a fixed number. */
+  quotation?: boolean;
+}
+
+const BUYER_GUIDE_PRIORITY: { slug: string; when: (context: BuyerGuideContext) => boolean }[] = [
+  { slug: "property-inspection-safety-guide-akwa-ibom", when: (c) => Boolean(c.property) },
+  { slug: "hiring-verified-artisans-akwa-ibom", when: (c) => Boolean(c.artisan) },
+  { slug: "how-delivery-pin-escrow-works-akwa-ibom", when: () => true },
+  { slug: "fixed-price-from-price-or-quotation-akwa-ibom", when: (c) => Boolean(c.quotation) },
+  { slug: "akwa-ibom-delivery-pickup-zones-guide", when: () => true },
+  { slug: "order-status-stages-explained-akwa-ibom", when: () => true },
+  { slug: "safe-online-shopping-guide-akwa-ibom", when: () => true },
+];
+
+export function buyerGuides(context: BuyerGuideContext = {}, limit = 3): MarketplaceGuide[] {
+  const picked: MarketplaceGuide[] = [];
+  for (const candidate of BUYER_GUIDE_PRIORITY) {
+    if (picked.length >= limit) break;
+    if (!candidate.when(context)) continue;
+    const guide = getGuideBySlug(candidate.slug);
+    if (guide) picked.push(guide);
+  }
+  return picked;
+}

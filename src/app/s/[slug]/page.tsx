@@ -2,7 +2,6 @@ import { ListingMedia } from "@/components/listing-media";
 import { directBooking, listingActionLabel, storeFeatures } from "@/lib/category-policy";
 import { JsonLd } from "@/components/json-ld";
 import { storeStructuredData } from "@/lib/structured-data";
-import { StoreStockCarousel } from "@/components/store-stock-carousel";
 import { StoreImage } from "@/components/store-image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +14,8 @@ import { formatMoney, formatDate, truncate, normalisePhone } from "@/lib/utils";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { ContactForm } from "@/components/contact-form";
 import { getCategoryBookingProfile } from "@/lib/artisan-bookings";
+import { buyerGuides } from "@/lib/guides";
+import { distinctAboutCopy, listingAltText } from "@/lib/listing-presentation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -57,9 +58,28 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
     );
   }
 
-  const availableStock = products.filter((product) => product.kind === "service" || !product.track_stock || product.stock_quantity > 0);
-  const featured = products.filter((product) => product.is_featured).slice(0, 4);
-  const showcase = featured.length ? featured : products.slice(0, 4);
+  const bookingProfile = getCategoryBookingProfile(category?.slug);
+  const aboutCopy = distinctAboutCopy(store);
+  const guides = buyerGuides({
+    property: propertyOnly,
+    artisan: bookingProfile.isArtisan,
+    quotation: products.some((product) => product.pricing_type === "quotation"),
+  });
+
+  // A storefront may organise its catalogue into its own groups, or show a flat
+  // grid — never both, and never twice on one page. The two used to be rendered
+  // independently of each other and of a carousel above them, and since the
+  // carousel showed every available listing while the grid showed a slice of the
+  // same ones, 20 of the 28 indexable storefronts (every store with four or
+  // fewer listings) repeated their entire catalogue on a single page. On a
+  // one-listing storefront the whole page was the same card twice. A reviewer
+  // does not need a tool to see that, and it is the clearest form of the
+  // self-duplication AdSense means by low value content.
+  const groupsWithProducts = categories
+    .map((group) => ({ group, items: products.filter((product) => product.category_id === group.id) }))
+    .filter((entry) => entry.items.length > 0);
+  const featured = products.filter((product) => product.is_featured);
+  const showcase = (featured.length ? featured : products).slice(0, 8);
 
   return (
     <div>
@@ -98,25 +118,6 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
         </div>
       </section>
 
-      {availableStock.length > 0 ? (
-        <section className="container-page pb-8" aria-label="Store catalogue highlights">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-display text-xl text-ink-900">{propertyOnly ? "Explore properties for rent & sale" : "Explore our products & services"}</h2>
-            <Link href={`${base}/products`} className="text-sm font-semibold text-brand-800">View all →</Link>
-          </div>
-          <StoreStockCarousel items={availableStock.map((product) => ({
-            id: product.id,
-            href: directBooking(product, category) ? `${base}/book/${product.slug}` : `${base}/products/${product.slug}`,
-            name: product.name,
-            image: product.images?.[0]?.url || null,
-            mime_type: product.images?.[0]?.mime_type,
-            summary: product.short_description || product.description || "",
-            price: product.pricing_type === "quotation" ? "Request quote" : `${product.pricing_type === "from" ? "From " : ""}${money(product.price)}`,
-            service: directBooking(product, category),
-          }))} />
-        </section>
-      ) : null}
-
       <div className="container-page grid gap-8 pb-12 lg:grid-cols-[1fr_320px]">
         <div className="space-y-8">
           {businessCategories.length ? (
@@ -130,7 +131,6 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
           ) : null}
 
           {(() => {
-            const bookingProfile = getCategoryBookingProfile(category?.slug);
             if (!bookingProfile.isArtisan) return null;
             return (
               <Card className="border-brand-200 bg-brand-50/60 p-5">
@@ -155,6 +155,7 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
             );
           })()}
 
+          {groupsWithProducts.length === 0 ? (
           <section>
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl text-ink-900">{propertyOnly ? "Available properties" : features.serviceBooking && !features.cart ? "Popular services" : "Featured items"}</h2>
@@ -164,7 +165,7 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
               {showcase.map((product) => (
                 <Link key={product.id} href={directBooking(product, category) ? `${base}/book/${product.slug}` : `${base}/products/${product.slug}`} className="group card overflow-hidden">
                   <div className="relative aspect-[4/3] overflow-hidden bg-ink-100">
-                    <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: store.name, categoryName: category?.name })} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     {product.made_to_order ? (
                       <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-800">Made to order</span>
                     ) : null}
@@ -185,17 +186,16 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
               {showcase.length === 0 ? <p className="text-sm text-ink-500">This vendor has not published any listings yet.</p> : null}
             </div>
           </section>
+          ) : null}
 
-          {categories.map((group) => {
-            const groupProducts = products.filter((product) => product.category_id === group.id);
-            if (!groupProducts.length) return null;
+          {groupsWithProducts.map(({ group, items: groupProducts }) => {
             return (
               <section key={group.id}>
                 <h2 className="font-display text-xl text-ink-900">{group.name}</h2>
                 <div className="mt-4 divide-y divide-ink-100 overflow-hidden rounded-2xl border border-ink-100 bg-white">
                   {groupProducts.map((product) => (
                     <Link key={product.id} href={`${base}/products/${product.slug}`} className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-ink-50">
-                      <ListingMedia autoPlayInView={false} src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-14 shrink-0 rounded-lg" />
+                      <ListingMedia autoPlayInView={false} src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: store.name, categoryName: group.name })} className="size-14 shrink-0 rounded-lg" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-ink-900">{product.name}</p>
                         <p className="line-clamp-1 text-xs text-ink-400">{truncate(product.description, 70)}</p>
@@ -210,10 +210,35 @@ export default async function StorefrontHome({ params }: { params: Promise<{ slu
             );
           })}
 
-          <section>
-            <h2 className="text-balance break-words font-display text-xl text-ink-900">About {store.name}</h2>
-            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-600">{store.description}</p>
-          </section>
+          {/*
+            Only printed when the description adds something to the tagline
+            already shown under the store name. On 12 of the 13 thinly-described
+            live storefronts the two columns are byte-identical, so this section
+            used to repeat the page's only original sentence verbatim and read as
+            three words under a heading — duplication a reviewer can see
+            unaided. `distinctAboutCopy` returns null there and the section is
+            omitted; nothing is lost, because the tagline is already on the page.
+          */}
+          {aboutCopy ? (
+            <section>
+              <h2 className="text-balance break-words font-display text-xl text-ink-900">About {store.name}</h2>
+              <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-600">{aboutCopy}</p>
+            </section>
+          ) : null}
+
+          {guides.length ? (
+            <section>
+              <h2 className="font-display text-xl text-ink-900">Buying safely in Akwa Ibom</h2>
+              <div className="mt-4 space-y-2">
+                {guides.map((guide) => (
+                  <Link key={guide.slug} href={`/guides/${guide.slug}`} className="block rounded-2xl border border-ink-100 bg-white px-4 py-3 transition-colors hover:bg-ink-50">
+                    <p className="text-sm font-semibold text-ink-900">{guide.title}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-ink-500">{guide.summary}</p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           {reviews.length ? (
             <section>
