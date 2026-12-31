@@ -1297,6 +1297,68 @@ async function main() {
   has(read("vercel.json"), '"path": "/api/cron/subscriptions"',
     "the Vercel cron calls the same endpoint, so the job runs whichever trigger is configured");
 
+  /* ------------------------------------------------------------------------ */
+  /* 20. Every page the officer's own navigation advertises is reachable       */
+  /* ------------------------------------------------------------------------ */
+  // Middleware confines a registered loan officer who is not a super admin to
+  // LOAN_AGENT_ALLOWED_PATHS. That list once omitted /agent/loan-repayments, so
+  // the officer's own "Repayment Receipts" nav item — badge counting receipts
+  // waiting on them — bounced them straight back to /agent/loans. No receipt could
+  // be opened and no payment could be confirmed. Every guard above still passed,
+  // because the page, the queue component, the receipt route and the review action
+  // were all correct: the block lived in a file none of them asserted on.
+  //
+  // So derive the destinations from the layout and require middleware to permit
+  // each one. A page must never be offered to an officer who is then refused it.
+  const agentLayout = read("src/app/agent/layout.tsx");
+  const middlewareSource = read("src/middleware.ts");
+
+  const navStart = agentLayout.indexOf("const nav: DashboardNavItem[] = [");
+  check(navStart >= 0,
+    "the officer layout still declares its navigation as `const nav: DashboardNavItem[] = [`");
+  const navEnd = agentLayout.indexOf("\n  ];", navStart);
+  check(navEnd > navStart, "the officer navigation array is not terminated where this guard expects");
+  const navHrefs = [...agentLayout.slice(navStart, navEnd).matchAll(/href:\s*"([^"]+)"/g)].map((m) => m[1]);
+  check(navHrefs.length >= 3,
+    `expected the officer navigation to declare at least 3 destinations, found ${navHrefs.length}`);
+  check(navHrefs.includes("/agent/loan-repayments"),
+    "the officer navigation no longer links the repayment receipt queue — the confirmation surface has gone missing");
+
+  const allowStart = middlewareSource.indexOf("const LOAN_AGENT_ALLOWED_PATHS = [");
+  check(allowStart >= 0, "middleware still declares LOAN_AGENT_ALLOWED_PATHS");
+  const allowEnd = middlewareSource.indexOf("];", allowStart);
+  check(allowEnd > allowStart, "LOAN_AGENT_ALLOWED_PATHS is not terminated where this guard expects");
+  const allowedPaths = [...middlewareSource.slice(allowStart, allowEnd).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  for (const href of navHrefs) {
+    check(allowedPaths.includes(href),
+      `middleware refuses a loan officer the page their own navigation advertises: ${href}`);
+  }
+
+  // The receipt itself is served from /api, which the confinement lets through;
+  // if that ever changes the download link on the queue becomes a dead end.
+  has(middlewareSource, 'if (pathname.startsWith("/api")) return true;',
+    "loan officers keep /api access, so the receipt download route survives the confinement");
+
+  // A loan officer holds the `admin` role, and the admin layout applies a second,
+  // narrower allowlist. Without this the admin copy of the queue redirects too.
+  has(read("src/app/admin/layout.tsx"), '"/admin/loan-repayments",',
+    "a loan officer with the admin role can open the admin copy of the repayment queue");
+
+  // The HTTP suite that proves all of this against a running server. It is not
+  // part of `build` — a deploy must not depend on a server being reachable — but
+  // it must stay present and runnable.
+  has(packageJson, '"test:loan-receipt-review-e2e": "tsx scripts/test-loan-receipt-review-e2e.ts"',
+    "the officer receipt-review HTTP suite stays wired to an npm script");
+  const receiptE2e = read("scripts/test-loan-receipt-review-e2e.ts");
+  has(receiptE2e, 'http("/agent/loan-repayments", { cookie: officerCookie })',
+    "the HTTP suite signs a real officer in and fetches their repayment queue");
+  has(receiptE2e, "receipt.bytes.equals(RECEIPT_PNG_BYTES)",
+    "the HTTP suite compares the downloaded receipt byte for byte");
+  has(receiptE2e, 'assert.equal(after.reviewed_by, officer.id',
+    "the HTTP suite proves the confirmation is stamped with the assigned officer");
+  has(receiptE2e, "assert.equal(after.amount_paid, 20000",
+    "the HTTP suite proves confirming credits exactly one instalment");
+
   console.log(
     `PASS: ${assertions} assertions — loan instalments are scheduled from the repayment plan with clamped month arithmetic, `
     + "payments are allocated oldest instalment first and derived from the loan's own paid figure, "
