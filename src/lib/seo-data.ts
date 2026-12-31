@@ -56,8 +56,10 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
       ];
     }
 
-    const categories = await db.query<{ slug: string; product_count: number; store_count: number }>(
+    const categories = await db.query<{ slug: string; vendor_count: number; product_count: number; store_count: number }>(
       `select c.slug,
+              (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id
+                where a.category_id = c.id and store_is_live(s.id)) as vendor_count,
               (select count(*)::int from store_category_assignments a join stores s on s.id = a.store_id
                 where a.category_id = c.id and store_is_live(s.id)
                   and exists (select 1 from products p where p.store_id = s.id and p.is_available)) as store_count,
@@ -89,10 +91,20 @@ export async function sitemapForHost(host: string | null): Promise<MetadataRoute
     for (const category of categories) {
       // Empty filters are not search landing pages. They enter automatically
       // when approved vendors/listings are published, and leave when offline.
-      if (category.product_count > 0) {
+      //
+      // `vendor_count` is the same rule the pages redirect on, and it has to be
+      // checked here as well: `product_count` attributes a listing by
+      // coalesce(marketplace_category_id, store category), so a listing can be
+      // counted against a category no live store is assigned to. Without this
+      // gate the sitemap would list a URL that the browse page redirects away
+      // from, which is a worse signal than not listing it at all.
+      if (category.vendor_count > 0 && category.product_count > 0) {
         entries.push({ url: listingCanonical(siteUrl("/browse"), { category: category.slug }) });
       }
-      if (category.store_count > 0) {
+      // A stocked store is by definition an assigned live store, so this already
+      // implies vendor presence; the count is spelled out to keep the two
+      // conditions visibly the same rule.
+      if (category.vendor_count > 0 && category.store_count > 0) {
         entries.push({ url: listingCanonical(siteUrl("/stores"), { category: category.slug }) });
       }
     }
