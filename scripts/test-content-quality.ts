@@ -45,7 +45,7 @@
  * so it can gate `npm run build`, `vercel-build` and CI alike.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   DUPLICATE_PROSE_SIMILARITY,
   INDEXABLE_LISTING_PROSE_CHARS,
@@ -62,7 +62,14 @@ import {
 import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
 import { discoverableCategories, publicCategory, unfilteredListingPath } from "../src/lib/category-discovery";
-import { MARKETPLACE_GUIDES, featuredGuides } from "../src/lib/guides";
+import { MARKETPLACE_GUIDES, buyerGuides, featuredGuides } from "../src/lib/guides";
+import {
+  ALT_TEXT_MAX_CHARS,
+  attributeRows,
+  attributeValueText,
+  distinctAboutCopy,
+  listingAltText,
+} from "../src/lib/listing-presentation";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -670,6 +677,166 @@ async function main() {
     }
   }
 
+
+  /* ------------------------------------------------------------------ *
+   * Legibility of the content a page already has                       *
+   * ------------------------------------------------------------------ */
+
+  // Most of what makes this site thin is merchant data that code cannot invent:
+  // 14 of 98 live listings have no description at all and the median listing has
+  // 39 characters of prose. The assertions below cover the other half — places
+  // where real, unique, merchant-supplied facts were rendered so badly that they
+  // stopped reading as content to a person, a screen reader or a crawler.
+
+  // A merchant may put an entire description in the product name field: the form
+  // allows 160 characters and one live listing uses 159 of them, emoji included.
+  // That string was the alt attribute of every photo on the page.
+  const longName = "Treat yourself and your guests to our delicious and freshly prepared small chops! \u{1F60B} We offer tasty, crunchy, and satisfying bites, perfect for birthdays, weddi";
+  const bounded = listingAltText({ name: longName, storeName: "Creamy tasty treats", categoryName: "Events & Rentals" });
+  assert.ok(bounded.length <= ALT_TEXT_MAX_CHARS,
+    `alt text is ${bounded.length} characters, the ceiling is ${ALT_TEXT_MAX_CHARS}`);
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(bounded),
+    "alt text must not carry emoji, which a screen reader announces by name mid-sentence");
+  // A second case, because the one above is not sensitive to the stripping on its
+  // own: its emoji sits at character 81, so the ceiling cut removes it whether or
+  // not stripPictographs runs. This one has the emoji first, where only the
+  // stripping can get rid of it. Sabotage-tested: deleting stripPictographs fails
+  // here and did not fail above.
+  const earlyEmoji = listingAltText({ name: "\u{1F60B} Freshly baked meat pie", storeName: "Mamaput Kitchen" });
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(earlyEmoji),
+    "an emoji at the start of a product name must not reach the alt attribute");
+  assert.equal(earlyEmoji, "Freshly baked meat pie from Mamaput Kitchen");
+  assert.ok(!/\s$/.test(bounded), "alt text must not end in whitespace left by a mid-word cut");
+  assert.match(bounded, /^Treat yourself/, "a bounded alt must still identify the listing");
+
+  // A normal-length name keeps its vendor, which is what tells two live listings
+  // both called "Perfume" apart.
+  assert.equal(listingAltText({ name: "Perfume", storeName: "Work Community Nigeria", categoryName: "Beauty & Personal Care" }),
+    "Perfume from Work Community Nigeria");
+  // A product photo is a listing's only visual identification, so it never gets an
+  // empty alt even when the merchant left the name unusable.
+  assert.ok(listingAltText({ name: "", storeName: "DailyZlay" }).length > 0,
+    "a listing photo must not fall back to an empty alt");
+
+  // React renders an array child with no separator at all, so a three-option
+  // multi-select printed "SmallMediumLarge"; adjacent badge spans printed
+  // "offering type: Trouserssizes colours: Size 6-16".
+  assert.equal(attributeValueText(["Small", "Medium", "Large"]), "Small, Medium, Large");
+  assert.equal(attributeValueText(true), "Yes");
+  assert.equal(attributeValueText(false), "No");
+  assert.equal(attributeValueText(null), "");
+  assert.equal(attributeValueText("  Size   6-16 "), "Size 6-16");
+
+  const declaredFields = [
+    { key: "deliverables", label: "What you receive" },
+    { key: "turnaround", label: "Turnaround" },
+    { key: "coverage_area" },
+  ];
+  const rows = attributeRows(
+    { turnaround: "3 days", deliverables: ["20 edited photos", "1 reel"], coverage_area: "", shoot_location: "Uyo" },
+    declaredFields,
+  );
+  assert.deepEqual(rows.map((row) => row.key), ["deliverables", "turnaround", "shoot_location"],
+    "declared attributes come first in the order the vendor form asked them, the rest follow");
+  assert.equal(rows[0].label, "What you receive");
+  assert.equal(rows[0].value, "20 edited photos, 1 reel");
+  assert.equal(rows[2].label, "Shoot location", "an undeclared key is humanised, not printed as snake_case");
+  assert.ok(!rows.some((row) => row.key === "coverage_area"),
+    "an unanswered attribute must not render as a label with nothing after it");
+  assert.deepEqual(attributeRows(null), []);
+  assert.deepEqual(attributeRows({}), []);
+
+  // 12 of the 13 thinly-described live storefronts hold the same string in
+  // `tagline` and `description`, so the page printed its only original sentence
+  // twice and the About section read as three words under a heading.
+  assert.equal(distinctAboutCopy({ description: "Counseling and podcast", tagline: "Counseling and podcast" }), null);
+  assert.equal(distinctAboutCopy({ description: "Counseling and podcast.", tagline: "counseling and podcast" }), null,
+    "a copy-paste differing only by case and a full stop is still the same sentence");
+  assert.equal(
+    distinctAboutCopy({ description: "Counseling and podcast. Ten years with clients in Uyo.", tagline: "Counseling and podcast" }),
+    "Counseling and podcast. Ten years with clients in Uyo.",
+    "prose that goes past the tagline is worth printing");
+  assert.equal(distinctAboutCopy({ description: "We bake cakes.", tagline: "" }), "We bake cakes.");
+  assert.equal(distinctAboutCopy({ description: "", tagline: "We bake cakes." }), null);
+  assert.equal(distinctAboutCopy({ description: "   ", tagline: null }), null);
+
+  // The guide library is the only substantial original prose the site owns, and
+  // listing and storefront pages linked to none of it, so the pages Google
+  // indexes were dead ends for the site's best content.
+  const merchantGuideSlugs = new Set(MARKETPLACE_GUIDES.filter((g) => g.category === "Merchant Growth").map((g) => g.slug));
+  assert.ok(merchantGuideSlugs.size >= 3, "expected several merchant-facing guides to exclude");
+  for (const context of [
+    {}, { property: true }, { artisan: true }, { quotation: true },
+    { property: true, artisan: true, quotation: true },
+  ]) {
+    const picked = buyerGuides(context, 3);
+    assert.ok(picked.length > 0 && picked.length <= 3,
+      `buyerGuides returned ${picked.length} guides for ${JSON.stringify(context)}`);
+    assert.equal(new Set(picked.map((g) => g.slug)).size, picked.length, "a page must not link the same guide twice");
+    for (const guide of picked) {
+      assert.ok(!merchantGuideSlugs.has(guide.slug),
+        `${guide.slug} is written for vendors; a shopper reading a listing page is not its audience`);
+    }
+    assert.deepEqual(buyerGuides(context, 3).map((g) => g.slug), picked.map((g) => g.slug),
+      "outbound links must be deterministic, so a page does not change between crawls");
+  }
+  assert.equal(buyerGuides({ property: true }, 1)[0].slug, "property-inspection-safety-guide-akwa-ibom",
+    "a property listing leads with the inspection and fee guide");
+  assert.equal(buyerGuides({ artisan: true }, 1)[0].slug, "hiring-verified-artisans-akwa-ibom",
+    "an artisan listing leads with the hiring checklist");
+  assert.ok(buyerGuides({}, 7).some((g) => g.slug === "how-delivery-pin-escrow-works-akwa-ibom"),
+    "every buyer page offers the Delivery PIN escrow guide, the protection this marketplace promises");
+
+  // Source shape, for the duplications these helpers exist to prevent.
+  const storefrontPage = read("src/app/s/[slug]/page.tsx");
+  assert.ok(!storefrontPage.includes("StoreStockCarousel"),
+    "the storefront carousel must stay removed: it showed one listing at a time while the grid below repeated the same ones");
+  assert.ok(!existsSync("src/components/store-stock-carousel.tsx"),
+    "the carousel component must not return, unused or otherwise");
+  assert.match(storefrontPage, /groupsWithProducts\.length === 0 \? \(/,
+    "the flat grid and a store's own grouped sections must be mutually exclusive, or a listing renders twice on one page");
+  assert.match(storefrontPage, /\.slice\(0, 8\)/, "the storefront grid stays capped");
+  assert.ok(!storefrontPage.includes("{store.description}"),
+    "About must go through distinctAboutCopy rather than print a description identical to the tagline above it");
+  assert.match(storefrontPage, /distinctAboutCopy\(store\)/, "About prints only prose that adds something");
+  assert.match(storefrontPage, /buyerGuides\(/, "a storefront page must link into the guide library");
+  assert.match(storefrontPage, /\{guides\.length \? \(/,
+    "a storefront page must actually render the guides it picks, not merely compute them");
+  assert.match(storefrontPage, /href=\{`\/guides\/\$\{guide\.slug\}`\}/,
+    "each storefront guide must be a real link into /guides");
+
+  const listingPage = read("src/app/s/[slug]/products/[productSlug]/page.tsx");
+  assert.match(listingPage, /attributeRows\(product\.attributes, category\?\.attributes\)/,
+    "listing attributes must be rendered as labelled rows");
+  assert.ok(!listingPage.includes("Object.entries(product.attributes)"),
+    "attributes must not go back to adjacent badge spans with no separator between them");
+  assert.match(listingPage, /<dl className/, "attributes render as a definition list, legible to anything that does not apply CSS");
+  assert.match(listingPage, /buyerGuides\(/, "a listing page must link into the guide library");
+  assert.match(listingPage, /\{guides\.length \? \(/,
+    "a listing page must actually render the guides it picks, not merely compute them");
+  assert.match(listingPage, /href=\{`\/guides\/\$\{guide\.slug\}`\}/,
+    "each listing guide must be a real link into /guides");
+
+  const homePage = read("src/app/(site)/page.tsx");
+  assert.match(homePage, /HOMEPAGE_SHOWCASE_LIMIT = 12/, "the homepage discovery grid stays capped at twelve cards");
+  assert.match(homePage, /searchMarketplace\(\{ showcaseAll: true, limit: HOMEPAGE_SHOWCASE_LIMIT \}\)/,
+    "the homepage must ask the database for a capped showcase rather than fetch every live listing");
+  assert.match(homePage, /Browse all \$\{featuredProducts\.total\} listings/,
+    "a capped grid must still tell the visitor how large the catalogue really is");
+
+  for (const [label, path] of [
+    ["the homepage grid", "src/app/(site)/page.tsx"],
+    ["the browse grid", "src/app/(site)/browse/page.tsx"],
+    ["the storefront page", "src/app/s/[slug]/page.tsx"],
+    ["the store catalogue", "src/app/s/[slug]/products/page.tsx"],
+    ["the booking page", "src/app/s/[slug]/book/[productSlug]/page.tsx"],
+  ] as const) {
+    const source = read(path);
+    assert.ok(!source.includes("alt={product.name}"),
+      `${label} must not use the raw product name as alt text: merchants put whole descriptions in that field`);
+    assert.match(source, /listingAltText\(/, `${label} must compose a bounded alt`);
+  }
+
   console.log(
     `PASS: listings are indexed only with ${INDEXABLE_LISTING_PROSE_CHARS}+ characters of merchant prose `
     + "(and the sitemap agrees), "
@@ -680,7 +847,11 @@ async function main() {
     + "no listing shadows a better-written sibling in the same store, "
     + "the vendor form measures a live description against the gate, "
     + "the storefront description builder composes only verified facts plus the merchant's own answers, "
-    + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial`,
+    + `and ${MARKETPLACE_GUIDES.length} original guides remain substantial, `
+    + "no storefront renders the same listing twice or repeats its tagline as an About section, "
+    + "listing attributes and image alt text stay legible as text, "
+    + "the homepage grid stays capped, "
+    + "and every listing and storefront page links into the guide library",
   );
 }
 

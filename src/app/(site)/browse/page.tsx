@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, Search, SlidersHorizontal } from "lucide-react";
 import { getCategoriesWithCounts, searchMarketplace } from "@/lib/storefront";
 import { discoverableCategories, publicCategory, unfilteredListingPath } from "@/lib/category-discovery";
+import { listingAltText } from "@/lib/listing-presentation";
 import { getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/utils";
 import { Badge, EmptyState, Pagination } from "@/components/ui";
@@ -270,7 +271,7 @@ export default async function BrowsePage({
           {products.map((product) => (
             <Link key={product.id} href={`/s/${product.store_slug}/products/${product.slug}`} className="group card overflow-hidden">
               <div className="relative aspect-square overflow-hidden bg-ink-100">
-                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: product.store_name, categoryName: product.category_name })} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 {!product.is_available ? (
                   <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-xs font-bold uppercase tracking-wide text-ink-700">Unavailable</span>
                 ) : null}

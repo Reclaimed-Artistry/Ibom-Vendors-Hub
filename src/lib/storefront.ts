@@ -181,6 +181,12 @@ export async function getStoreById(storeId: string, actorEmail?: string | null) 
 
 export interface MarketplaceQuery {
   /** Homepage discovery includes every live listing, interleaved by vendor. */
+  /**
+   * Interleave the results so consecutive cards come from different storefronts
+   * rather than one vendor's whole catalogue, for surfaces that show a short
+   * curated slice. The cap in `limit` still applies — it used to be ignored,
+   * which made the homepage fetch every live listing to render twelve of them.
+   */
   showcaseAll?: boolean;
   search?: string;
   categorySlug?: string;
@@ -246,7 +252,7 @@ export async function searchMarketplace(query: MarketplaceQuery) {
          left join store_categories c on c.id = coalesce(p.marketplace_category_id, s.category_id)
          ${where}
          order by ${query.showcaseAll ? "row_number() over (partition by p.store_id order by p.is_featured desc, p.created_at desc, p.id), s.name, s.id" : `${order}, p.id`}
-         ${query.showcaseAll ? "" : `limit ${limit} offset ${offset}`}`,
+         ${query.showcaseAll ? `limit ${limit}` : `limit ${limit} offset ${offset}`}`,
       params,
     );
     return { products, total: count.count };

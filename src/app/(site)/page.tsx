@@ -25,6 +25,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getCategoriesWithCounts, getMarketplaceHighlights, searchMarketplace } from "@/lib/storefront";
 import { discoverableCategories } from "@/lib/category-discovery";
+import { listingAltText } from "@/lib/listing-presentation";
 import { getSettings } from "@/lib/settings";
 import { featuredGuides } from "@/lib/guides";
 import { formatMoney, truncate } from "@/lib/utils";
@@ -38,19 +39,28 @@ export const metadata = publicMetadata({
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+/** Cards in the homepage discovery grid. The rest of the catalogue is one click away. */
+const HOMEPAGE_SHOWCASE_LIMIT = 12;
+
 export default async function HomePage() {
   const [user, settings, categories, highlights, featuredProducts] = await Promise.all([
     getCurrentUser(),
     getSettings(),
     getCategoriesWithCounts(),
     getMarketplaceHighlights(),
-    searchMarketplace({ showcaseAll: true }),
+    // Twelve, interleaved across storefronts, rather than every live listing.
+    // The homepage is the first page an AdSense reviewer loads and it used to
+    // render all 98 cards, most of them a one-word merchant name such as "Video",
+    // "Pots" or "Cake" with no context — a wall of thin links, and the heaviest
+    // page on the site by image count. `total` still reports the real catalogue
+    // size so the "browse all" link can say so honestly.
+    searchMarketplace({ showcaseAll: true, limit: HOMEPAGE_SHOWCASE_LIMIT }),
   ]);
 
   // Buyer tiles below use this filtered list; the hero "Categories" stat and the
-  // "across N categories" line keep the full taxonomy, because "31 categories" is
-  // a true claim about the platform and a merchant reading it should see their
-  // trade counted even before anyone has joined it.
+  // "across N categories" line keep the full taxonomy, because the number of
+  // categories the platform supports is a true claim even where a trade has no
+  // vendor yet, and a merchant reading it should see their trade counted.
   const visibleCategories = discoverableCategories(categories);
 
   const featuredSlides = highlights.featured.map((store) => ({
@@ -216,7 +226,9 @@ export default async function HomePage() {
             <h2 className="mt-2 font-display text-2xl text-ink-900 sm:text-3xl">Discover what our vendors offer</h2>
           </div>
           <Link href="/browse" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 hover:text-brand-900">
-            Explore products & services <ArrowRight className="size-4" />
+            {featuredProducts.total > featuredProducts.products.length
+              ? `Browse all ${featuredProducts.total} listings`
+              : "Explore products & services"} <ArrowRight className="size-4" />
           </Link>
         </div>
         {featuredProducts.products.length === 0 ? (
@@ -234,7 +246,7 @@ export default async function HomePage() {
           {featuredProducts.products.map((product) => (
             <Link key={product.id} href={`/s/${product.store_slug}/products/${product.slug}`} className="group card overflow-hidden">
               <div className="relative aspect-square overflow-hidden bg-ink-100">
-                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={product.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <ListingMedia src={product.images?.[0]?.url ?? "/images/seed/product-jollof.svg"} mimeType={product.images?.[0]?.mime_type} alt={listingAltText({ name: product.name, storeName: product.store_name, categoryName: product.category_name })} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 {product.compare_at_price ? (
                   <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
                     Deal

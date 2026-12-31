@@ -21,6 +21,8 @@ import { ReviewForm } from "@/components/review-form";
 import { getCurrentUser } from "@/lib/auth";
 import { systemDb } from "@/lib/db";
 import { getCategoryBookingProfile } from "@/lib/artisan-bookings";
+import { buyerGuides } from "@/lib/guides";
+import { attributeRows, listingAltText } from "@/lib/listing-presentation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -62,6 +64,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getStoreProduct(store.id, productSlug);
   if (!product) notFound();
   const category = listingCategory(product, primaryCategory);
+  const bookingProfile = getCategoryBookingProfile(category?.slug);
+  // The listing's own structured answers, labelled and ordered the way the
+  // vendor form asked them. These are the most genuinely unique facts many
+  // listings carry, and they were being rendered as adjacent badge spans with no
+  // separator, so anything reading the page as text got
+  // "offering type: Trouserssizes colours: Size 6-16".
+  const attributes = attributeRows(product.attributes, category?.attributes);
+  const altText = listingAltText({ name: product.name, storeName: store.name, categoryName: category?.name });
+  const guides = buyerGuides({
+    property: isPropertyCategory(category?.slug),
+    artisan: bookingProfile.isArtisan,
+    quotation: product.pricing_type === "quotation",
+  });
 
   const [settings, base, reviews, user] = await Promise.all([
     getSettings(),
@@ -121,7 +136,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <ProductMediaGallery items={product.images ?? []} name={product.name} />
+        <ProductMediaGallery items={product.images ?? []} name={product.name} alt={altText} />
 
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -279,11 +294,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
             ) : null}
 
-            {Object.keys(product.attributes ?? {}).length ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {Object.entries(product.attributes).map(([key, value]) => (
-                  <span key={key} className="badge-neutral">{category?.attributes?.find(field => field.key === key)?.label ?? key.replaceAll("_", " ")}: {value}</span>
-                ))}
+            {attributes.length ? (
+              <div className="mt-5">
+                <h3 className="text-sm font-semibold text-ink-900">Key details</h3>
+                <dl className="mt-2 divide-y divide-ink-100 overflow-hidden rounded-xl border border-ink-100">
+                  {attributes.map((row) => (
+                    <div key={row.key} className="grid grid-cols-2 gap-3 px-3 py-2 text-sm">
+                      <dt className="break-words text-ink-500">{row.label}</dt>
+                      <dd className="break-words font-medium text-ink-800">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             ) : null}
 
@@ -392,6 +413,29 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <li>Only verified Akwa Ibom merchants (NIN &amp; Proof of Residence checked).</li>
             </ul>
           </Card>
+
+          {/*
+            The guide library is the only substantial original prose this site
+            owns, and until now a listing page linked to none of it — a reviewer
+            or crawler arriving here, which is the page Google indexes, hit a
+            dead end with no path to anything substantive. Chosen by what this
+            listing actually is, so the links apply rather than decorate.
+          */}
+          {guides.length ? (
+            <Card className="card-pad">
+              <h3 className="text-sm font-semibold text-ink-900">Before you buy in Akwa Ibom</h3>
+              <ul className="mt-2 space-y-2">
+                {guides.map((guide) => (
+                  <li key={guide.slug}>
+                    <Link href={`/guides/${guide.slug}`} className="block text-xs leading-5">
+                      <span className="font-semibold text-brand-800 hover:text-brand-900">{guide.title}</span>
+                      <span className="mt-0.5 block text-ink-500">{guide.summary}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
         </div>
       </div>
     </div>
