@@ -19,11 +19,13 @@
  *   3. Twelve of those categories had no live vendor at all, yet every
  *      navigation surface still linked to them, so a buyer one click from the
  *      homepage was handed a tile reading "0 vendors". The fix is
- *      src/lib/category-discovery.ts, which hides them from discovery lists
- *      while leaving the category page, its editorial panel and the merchant
- *      picker untouched. If a surface reverts to the unfiltered list, or the
- *      picker starts filtering, the dead ends come back — or a trade can never
- *      gain its first vendor.
+ *      src/lib/category-discovery.ts: a category is public only when a live
+ *      vendor is assigned to it, discovery lists show public categories only,
+ *      and a category URL that is not public redirects to the unfiltered list
+ *      rather than resolving. The merchant picker stays unfiltered. If a surface
+ *      reverts to the unfiltered list, if the redirect goes away or is made
+ *      permanent, or if the picker starts filtering, the dead ends come back —
+ *      or a trade can never gain its first vendor.
  *   4. Merchants duplicated themselves rather than each other: 33 of 96 live
  *      listings shared a name with a sibling in the same store, and one store
  *      had nine pages titled "Pygamas/ Nighties" that differed only by which
@@ -59,7 +61,7 @@ import {
 } from "../src/lib/content-quality";
 import { composeDescription, countWords } from "../src/components/store-description-builder";
 import { CATEGORY_GUIDES, CATEGORY_GUIDE_SLUGS, categoryGuideFor } from "../src/lib/category-guides";
-import { discoverableCategories } from "../src/lib/category-discovery";
+import { discoverableCategories, publicCategory, unfilteredListingPath } from "../src/lib/category-discovery";
 import { MARKETPLACE_GUIDES, featuredGuides } from "../src/lib/guides";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -288,6 +290,19 @@ async function main() {
   assert.match(sitemap, /\.filter\(\s*\(product\) => listingIsIndexable\(product\) && !duplicates\.has\(product\.slug\),?\s*\)/,
     "the sitemap must filter out the same listings the robots decision excludes");
 
+  // The sitemap must not list a category URL the pages redirect away from. Its
+  // own `store_count` already requires stock, so it cannot express "has a
+  // vendor", and `product_count` attributes a listing by
+  // coalesce(marketplace_category_id, store category) — a listing can therefore
+  // be counted against a category no live store is assigned to. Without a
+  // separate vendor-presence count the sitemap would advertise a redirect.
+  assert.match(sitemap, /where a\.category_id = c\.id and store_is_live\(s\.id\)\) as vendor_count,/,
+    "the sitemap must count vendor presence separately from stocked stores");
+  assert.match(sitemap, /if \(category\.vendor_count > 0 && category\.product_count > 0\) \{\s*entries\.push\(\{ url: listingCanonical\(siteUrl\("\/browse"\), \{ category: category\.slug \}\) \}\);/,
+    "the sitemap must list a category browse URL only where a live vendor has listings in it");
+  assert.match(sitemap, /if \(category\.vendor_count > 0 && category\.store_count > 0\) \{/,
+    "the sitemap must list a category vendor URL only where a live vendor is assigned to it");
+
   const browse = read("src/app/(site)/browse/page.tsx");
   assert.match(browse, /\{activeCategory \? \(\s*<CategoryGuidePanel/,
     "category browse pages must render the editorial panel for the active category");
@@ -403,21 +418,18 @@ async function main() {
   assert.match(read("src/app/vendor/products/[id]/page.tsx"), /\.filter\(\(listing\) => listing\.slug !== product\.slug\)/,
     "the edit page must not warn a merchant about the very listing they are editing");
 
-  // --- discovery lists must not advertise a category with no vendor ----------
-  // 12 of the 31 active categories had not one live storefront behind them, so
+  // --- a category is public only when a live vendor is assigned to it --------
+  // 12 of the active categories had not one live storefront behind them, so
   // every navigation surface offered a link labelled "0 vendors" that led to a
-  // page with nothing to buy. discoverableCategories() hides those from buyers.
-  // Two invariants matter: every buyer-facing surface applies the filter, and
-  // the merchant picker never does — a trade hidden from onboarding can never
-  // gain its first vendor, which would make the emptiness permanent.
+  // page with nothing to buy. One rule now governs both the lists and the URLs:
+  // `store_count > 0`. Three invariants matter — every buyer-facing surface
+  // applies it, a non-public category URL redirects instead of resolving, and
+  // the merchant picker never applies it, because a trade hidden from onboarding
+  // can never gain its first vendor and would stay empty forever.
   const stocked = { slug: "fashion-clothing", store_count: 11 };
   const emptyTrade = { slug: "hotels-shortlets", store_count: 0 };
   assert.deepEqual(discoverableCategories([stocked, emptyTrade]), [stocked],
     "a category with no live vendor must leave buyer-facing discovery lists");
-  assert.deepEqual(discoverableCategories([stocked, emptyTrade], emptyTrade.slug), [stocked, emptyTrade],
-    "the active category must stay, so a filtered page never loses its own highlighted badge");
-  assert.deepEqual(discoverableCategories([stocked, emptyTrade], "slug-that-was-deleted"), [stocked],
-    "an unknown active slug must not smuggle an empty category back in");
   assert.deepEqual(discoverableCategories([]), [], "no categories, no crash");
   const inOrder = [emptyTrade, stocked, { slug: "food-restaurants", store_count: 9 }];
   assert.deepEqual(discoverableCategories(inOrder).map((category) => category.slug),
@@ -425,12 +437,37 @@ async function main() {
   assert.deepEqual(inOrder, [emptyTrade, stocked, { slug: "food-restaurants", store_count: 9 }],
     "the filter must not mutate the caller's array");
 
+  // The same rule decides whether a category URL may resolve at all.
+  assert.equal(publicCategory([stocked, emptyTrade], "fashion-clothing"), stocked,
+    "a category with a live vendor is a public destination");
+  assert.equal(publicCategory([stocked, emptyTrade], "hotels-shortlets"), null,
+    "a category with no live vendor is not a public destination");
+  assert.equal(publicCategory([stocked, emptyTrade], "slug-that-was-deleted"), null,
+    "an unknown slug is not a public destination either, or ?category=anything becomes crawlable");
+  assert.equal(publicCategory([stocked, emptyTrade], undefined), null,
+    "no slug means no category filter, which the caller handles before redirecting");
+  assert.equal(publicCategory([stocked, emptyTrade], ""), null, "an empty slug is not public");
+
+  // The redirect target keeps what still means something without a category and
+  // drops what does not. Carrying `page` over would land the visitor on an
+  // offset of an unrelated list, or past its end.
+  assert.equal(unfilteredListingPath("/browse", {}), "/browse",
+    "with nothing to preserve the visitor lands on the plain list");
+  assert.equal(unfilteredListingPath("/browse", { q: undefined, sort: undefined, kind: undefined }), "/browse",
+    "absent parameters must not appear as empty ones");
+  assert.equal(unfilteredListingPath("/browse", { q: "shoes" }), "/browse?q=shoes",
+    "a search term still describes what the visitor wanted, so it survives");
+  assert.equal(unfilteredListingPath("/browse", { q: "shoes", sort: "price_asc", kind: "service" }),
+    "/browse?q=shoes&sort=price_asc&kind=service", "sort and kind survive, in a stable order");
+  assert.equal(unfilteredListingPath("/stores", { q: "uyo" }), "/stores?q=uyo",
+    "the stores list carries its own search term across");
+
   // Each pattern below matches the live call site, not merely an import, so
   // reverting one surface to the unfiltered list fails the guard.
   for (const [label, path, pattern] of [
     ["homepage tiles", "src/app/(site)/page.tsx", /const visibleCategories = discoverableCategories\(categories\);[\s\S]*\{visibleCategories\.map\(\(category\) => \{/],
-    ["browse badges", "src/app/(site)/browse/page.tsx", /discoverableCategories\(categories, sp\.category\)[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
-    ["stores badges", "src/app/(site)/stores/page.tsx", /discoverableCategories\(categories, sp\.category\)[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
+    ["browse badges", "src/app/(site)/browse/page.tsx", /const visibleCategories = discoverableCategories\(categories\);[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
+    ["stores badges", "src/app/(site)/stores/page.tsx", /const visibleCategories = discoverableCategories\(categories\);[\s\S]*\{visibleCategories\.map\(\(category\) => \(/],
     ["footer links", "src/components/site-footer.tsx", /discoverableCategories\(categories\)\.slice\(0, 5\)\.map/],
   ] as const) {
     assert.match(read(path), pattern, `${label} must list only categories that have a live vendor`);
@@ -441,12 +478,55 @@ async function main() {
   assert.ok(!read("src/app/vendor/store/page.tsx").includes("discoverableCategories"),
     "the vendor store profile must keep every category selectable");
 
-  // The page behind a hidden category keeps its identity, so a direct visit or a
-  // crawl still lands on the editorial panel rather than a bare empty box.
-  assert.match(browse, /const activeCategory = categories\.find\(\(category\) => category\.slug === sp\.category\);/,
-    "the browse page must resolve its active category from the unfiltered list");
-  assert.match(stores, /const activeCategory = categories\.find\(\(category\) => category\.slug === sp\.category\);/,
-    "the stores page must resolve its active category from the unfiltered list");
+  // A non-public category URL must redirect, and must do so before the page
+  // builds anything else, so no surface can render a heading for a trade that
+  // has no vendor behind it.
+  for (const [label, source, path] of [
+    ["browse", browse, "/browse"],
+    ["stores", stores, "/stores"],
+  ] as const) {
+    assert.match(source, new RegExp(
+      `if \\(sp\\.category && !publicCategory\\(categories, sp\\.category\\)\\) \\{\\s*redirect\\(unfilteredListingPath\\("${path}"`,
+    ), `${label} must redirect a category that is not public`);
+    assert.match(source, /redirect\(unfilteredListingPath\([\s\S]*?const visibleCategories = discoverableCategories\(categories\);/,
+      `${label} must redirect before it builds the badge list`);
+    assert.match(source, /const activeCategory = categories\.find\(\(category\) => category\.slug === sp\.category\);/,
+      `${label} must resolve its active category from the unfiltered list`);
+    // Whether a category is public depends on live vendor data, so the first
+    // vendor to join a trade makes this URL valid again. A permanent redirect
+    // would be cached by crawlers and the CDN and would keep suppressing it.
+    // Matched as a call rather than as a bare word: the pages carry a comment
+    // naming `permanentRedirect` to say why it must not be used, and a plain
+    // substring check fails on its own explanation.
+    assert.ok(!/\bpermanentRedirect\s*\(/.test(source),
+      `${label} must not permanently redirect: the rule is self-healing once a vendor joins`);
+    assert.match(source, /\bredirect\(unfilteredListingPath/,
+      `${label} must redirect with the temporary form, not a permanent one`);
+    // Exactly two copies, because each one covers a path the other cannot. The
+    // copy in generateMetadata stops Next emitting a title and a canonical for a
+    // URL we are telling crawlers not to visit; a canonical for a non-public
+    // category is worse than none, since it asserts the URL is the preferred copy
+    // of itself. The copy in the page body is what fires on a client-side
+    // navigation, where metadata is not re-requested. Dropping either one is a
+    // silent regression with no visible symptom on the happy path.
+    //
+    // Neither copy produces an HTTP 3xx: the (site) shell is synchronous and Next
+    // flushes the 200 before page code runs, so React degrades the throw to a
+    // NEXT_REDIRECT marker plus a meta refresh. Verified against a running server
+    // after trying three ways to win that race. See the header of
+    // src/lib/category-discovery.ts. This guard checks the source shape, not the
+    // status line, because the status line is not ours to choose here.
+    assert.strictEqual(
+      (source.match(/redirect\(unfilteredListingPath/g) ?? []).length, 2,
+      `${label} must redirect from both generateMetadata and the page body`);
+  }
+
+  // A public category with no listings yet is a different case: it has a vendor,
+  // so it stays listed and still renders its editorial panel rather than a bare
+  // empty box. Only indexing is withheld, and only until there is something to
+  // index.
+  assert.match(browse, /activeCategory \? `No \$\{activeCategory\.name\.toLowerCase\(\)\} listings are live yet`/,
+    "a stocked category with no listings must say so honestly rather than claiming a search failed");
   assert.match(read("src/app/(site)/page.tsx"), /\{categories\.length\}/,
     "the hero category stat must keep counting the full taxonomy, not the filtered list");
 
@@ -594,7 +674,8 @@ async function main() {
     `PASS: listings are indexed only with ${INDEXABLE_LISTING_PROSE_CHARS}+ characters of merchant prose `
     + "(and the sitemap agrees), "
     + `all ${ACTIVE_CATEGORY_SLUGS.length} active categories carry a substantive editorial panel at their recorded floors, `
-    + "empty categories explain the trade instead of rendering a bare box, "
+    + "only categories with a live vendor are public, and the rest redirect out of the index, "
+    + "a stocked category with no listings yet explains the trade instead of rendering a bare box, "
     + "buyer discovery lists skip categories with no live vendor while the merchant picker keeps all of them, "
     + "no listing shadows a better-written sibling in the same store, "
     + "the vendor form measures a live description against the gate, "

@@ -4,9 +4,10 @@ import { listingCanonical, listingPage, publicMetadata, seoDescription, siteUrl 
 import { breadcrumbStructuredData } from "@/lib/structured-data";
 import { StoreImage } from "@/components/store-image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MapPin, Star } from "lucide-react";
 import { getCategoriesWithCounts, getMarketplaceStores } from "@/lib/storefront";
-import { discoverableCategories } from "@/lib/category-discovery";
+import { discoverableCategories, publicCategory, unfilteredListingPath } from "@/lib/category-discovery";
 import { EmptyState, Pagination, Badge } from "@/components/ui";
 import { CategoryGuidePanel } from "@/components/category-guide-panel";
 import { truncate } from "@/lib/utils";
@@ -16,6 +17,22 @@ interface StoresParams { category?: string; q?: string; page?: string }
 export async function generateMetadata({ searchParams }: { searchParams: Promise<StoresParams> }): Promise<Metadata> {
   const sp = await searchParams;
   const categories = await getCategoriesWithCounts();
+  // Thrown here so that no metadata is ever produced for a category that is not a
+  // public destination. Left to fall through, this would emit a title, a
+  // description and — worst of all — a canonical pointing at a URL we are
+  // actively telling crawlers not to visit. A canonical for `?category=bogus-slug`
+  // is worse than none, because it asserts the URL is the preferred copy of itself.
+  //
+  // This does NOT change the HTTP status line, and neither does the identical
+  // check in the page body. Both were verified against a running server: the
+  // response is a 200 carrying the site shell and a redirect, never a 3xx. The
+  // reason and the three fixes that were tried are documented at the top of
+  // src/lib/category-discovery.ts. The body check is still needed because this
+  // one does not fire on a client-side navigation, where metadata is not
+  // re-requested.
+  if (sp.category && !publicCategory(categories, sp.category)) {
+    redirect(unfilteredListingPath("/stores", { q: sp.q }));
+  }
   const category = categories.find((item) => item.slug === sp.category);
   const page = listingPage(sp.page);
   return publicMetadata({
@@ -38,17 +55,56 @@ export default async function StoresPage({
   searchParams: Promise<StoresParams>;
 }) {
   const sp = await searchParams;
+  const categories = await getCategoriesWithCounts();
+
+  // Categories are fetched first and the redirect happens before the storefront
+  // query, and that ordering is worth keeping: a redirecting URL never pays for a
+  // store search it is about to throw away. The loader is wrapped in React
+  // `cache()` and `generateMetadata` above has already resolved it for this
+  // request, so fetching it ahead of the rest is a cache hit rather than an extra
+  // round trip.
+  //
+  // A category with no live vendor is not a public destination, and neither is a
+  // slug that does not exist. Both used to resolve here and render the unfiltered
+  // list behind a category heading, which left `?category=anything-at-all` as an
+  // unbounded set of crawlable URLs and kept vendor-less trades publicly readable
+  // even though no surface linked to them any more.
+  //
+  // What this delivers is a redirect inside a 200 response, not an HTTP 3xx. The
+  // (site) shell is synchronous, so Next flushes the status line and the document
+  // head before any page code runs and a later `redirect()` cannot retract them;
+  // React falls back to a `NEXT_REDIRECT` marker in the RSC payload plus a
+  // `<meta http-equiv="refresh">`. A browser leaves immediately either way. The
+  // ordering above was tried specifically to win that race and does not — see the
+  // header of src/lib/category-discovery.ts for the three attempts and for why a
+  // true 307 would need middleware, which cannot reach Postgres on the edge
+  // runtime. The response carries `noindex, nofollow, noarchive` and no category
+  // content whatsoever, and nothing links to it or lists it in the sitemap.
+  //
+  // The redirect is deliberately temporary. Whether a category is public depends
+  // on live vendor data, so the first vendor to join a trade makes this same URL
+  // valid again; a permanent redirect would be cached by crawlers and the CDN and
+  // would keep suppressing it after the category came back. `permanentRedirect`
+  // must not be used here.
+  if (sp.category && !publicCategory(categories, sp.category)) {
+    redirect(unfilteredListingPath("/stores", { q: sp.q }));
+  }
+
   const page = listingPage(sp.page);
   const limit = 12;
-  const [{ stores, total }, categories] = await Promise.all([
-    getMarketplaceStores({ categorySlug: sp.category, search: sp.q, limit, offset: (page - 1) * limit }),
-    getCategoriesWithCounts(),
-  ]);
+  const { stores, total } = await getMarketplaceStores({
+    categorySlug: sp.category,
+    search: sp.q,
+    limit,
+    offset: (page - 1) * limit,
+  });
+
+  // Resolved from the unfiltered list, and guaranteed public by the redirect
+  // above: past this point a present `sp.category` always has a live vendor.
   const activeCategory = categories.find((category) => category.slug === sp.category);
-  // Badges only: a category with no live vendor is not an invitation to click.
-  // activeCategory above still searches the full list, so a vendor-less category
-  // reached by its own URL keeps its heading, breadcrumb and editorial panel.
-  const visibleCategories = discoverableCategories(categories, sp.category);
+  // Badges list public categories only. The active one is always among them now,
+  // so the list no longer needs an exception to keep its own badge highlighted.
+  const visibleCategories = discoverableCategories(categories);
   const totalPages = Math.max(Math.ceil(total / limit), 1);
 
   return (
